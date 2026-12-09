@@ -22,20 +22,16 @@ function writeStore(data) {
 
 /**
  * Interpreta el hash de la URL:
- * - #libreria                       -> { view: 'library' }
+ * - vacío / #libreria / #biblioteca -> { view: 'library' } (portada principal en GitHub Pages)
  * - #revista/<id>                   -> { view: 'reader', magazineId: id, page: null }
  * - #revista/<id>/p/<n>             -> { view: 'reader', magazineId: id, page: n }
- * - vacío                           -> { view: 'reader', magazineId: defaultId, page: null }
  */
 export function parseLocationHash(defaultMagazineId = 'la-gaceta-educativa') {
   if (typeof window === 'undefined') {
-    return { view: 'reader', magazineId: defaultMagazineId, page: null };
+    return { view: 'library', magazineId: defaultMagazineId, page: null };
   }
   const hash = (window.location.hash || '').replace(/^#\/?/, '').trim();
-  if (!hash) {
-    return { view: 'reader', magazineId: defaultMagazineId, page: null };
-  }
-  if (hash === 'libreria' || hash === 'biblioteca') {
+  if (!hash || hash === 'libreria' || hash === 'biblioteca') {
     return { view: 'library', magazineId: defaultMagazineId, page: null };
   }
 
@@ -66,11 +62,11 @@ export function parseLocationHash(defaultMagazineId = 'la-gaceta-educativa') {
     };
   }
 
-  return { view: 'reader', magazineId: defaultMagazineId, page: null };
+  return { view: 'library', magazineId: defaultMagazineId, page: null };
 }
 
 export function buildHash({ view, magazineId, page }) {
-  if (view === 'library') return '#libreria';
+  if (view === 'library') return '';
   if (page && page > 1) {
     return `#revista/${encodeURIComponent(magazineId)}/p/${page}`;
   }
@@ -79,8 +75,8 @@ export function buildHash({ view, magazineId, page }) {
 
 /**
  * Construye la URL compartible y escaneable por QR.
- * En producción usa la URL real publicada; en pruebas locales apunta a GitHub Pages
- * para que los QR escaneados desde el móvil siempre funcionen.
+ * La raíz de GitHub Pages abre directamente la Biblioteca STEAM; cada revista
+ * y página concreta tienen su enlace directo con hash.
  */
 export function buildShareUrl({ view, magazineId, page }) {
   const base =
@@ -91,14 +87,12 @@ export function buildShareUrl({ view, magazineId, page }) {
       : PUBLIC_BASE_URL;
 
   const cleanBase = base.endsWith('/') ? base : `${base}/`;
-  if (view === 'library') return `${cleanBase}#libreria`;
+  if (view === 'library') return cleanBase;
+  const targetId = magazineId || 'la-gaceta-educativa';
   if (page && page > 1) {
-    return `${cleanBase}#revista/${encodeURIComponent(magazineId)}/p/${page}`;
+    return `${cleanBase}#revista/${encodeURIComponent(targetId)}/p/${page}`;
   }
-  if (magazineId && magazineId !== 'la-gaceta-educativa') {
-    return `${cleanBase}#revista/${encodeURIComponent(magazineId)}`;
-  }
-  return cleanBase;
+  return `${cleanBase}#revista/${encodeURIComponent(targetId)}`;
 }
 
 /**

@@ -535,7 +535,8 @@ function ProfesoradoLayout({ page, query, interactive, onOpenImage }) {
   );
 }
 
-const PUBLIC_MAGAZINE_URL = 'https://jimelin03.github.io/revista-fundamentos/';
+const PUBLIC_MAGAZINE_URL =
+  'https://jimelin03.github.io/revista-fundamentos/#revista/la-gaceta-educativa';
 
 /**
  * Contraportada original del PDF (Hoja 29) con código QR real escaneable

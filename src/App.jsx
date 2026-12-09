@@ -248,47 +248,46 @@ export default function App() {
     }
   }, [activeView, activeMagazine.id, currentPage, totalPages, setLastPage]);
 
-  // Sincronizar URL con la página actual para poder recargar o compartir sin perder el sitio
+  // Sincronizar URL con la vista actual (raíz = Biblioteca, #revista/<id> = Lector)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (activeView === 'library') {
-      if (window.location.hash !== '#libreria') {
-        window.history.replaceState(null, '', '#libreria');
+      if (window.location.hash !== '') {
+        window.history.replaceState(
+          null,
+          '',
+          window.location.pathname + window.location.search,
+        );
       }
       return;
     }
-    const targetHash =
-      activeMagazine.id === 'la-gaceta-educativa' && currentPage === 1
-        ? ''
-        : buildHash({
-            view: 'reader',
-            magazineId: activeMagazine.id,
-            page: currentPage,
-          });
+    const targetHash = buildHash({
+      view: 'reader',
+      magazineId: activeMagazine.id,
+      page: currentPage,
+    });
     if (window.location.hash !== targetHash) {
-      window.history.replaceState(
-        null,
-        '',
-        targetHash || window.location.pathname + window.location.search,
-      );
+      window.history.replaceState(null, '', targetHash);
     }
   }, [activeView, activeMagazine.id, currentPage]);
 
   // Soportar botón Atrás / Adelante del navegador y cambios manuales de hash
   useEffect(() => {
-    const onHashChange = () => {
+    const syncFromUrl = () => {
       const parsed = parseLocationHash('la-gaceta-educativa');
       setActiveView(parsed.view);
       if (parsed.view === 'reader') {
         const mag = getMagazineById(parsed.magazineId);
         setActiveMagazineId(mag.id);
-        if (parsed.page) {
-          setCurrentPage(parsed.page);
-        }
+        setCurrentPage(parsed.page || 1);
       }
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('hashchange', syncFromUrl);
+    window.addEventListener('popstate', syncFromUrl);
+    return () => {
+      window.removeEventListener('hashchange', syncFromUrl);
+      window.removeEventListener('popstate', syncFromUrl);
+    };
   }, []);
 
   const handleGoHome = useCallback(() => {
@@ -297,8 +296,12 @@ export default function App() {
     setSidebarOpen(false);
     setLightbox({ items: [], index: null });
     setActiveView('library');
-    if (typeof window !== 'undefined' && window.location.hash !== '#libreria') {
-      window.history.pushState(null, '', '#libreria');
+    if (typeof window !== 'undefined' && window.location.hash !== '') {
+      window.history.pushState(
+        null,
+        '',
+        window.location.pathname + window.location.search,
+      );
     }
   }, []);
 
@@ -316,10 +319,11 @@ export default function App() {
       setSearchQuery('');
       setActiveView('reader');
       if (typeof window !== 'undefined') {
-        const nextHash =
-          mag.id === 'la-gaceta-educativa' && nextPage === 1
-            ? window.location.pathname + window.location.search
-            : buildHash({ view: 'reader', magazineId: mag.id, page: nextPage });
+        const nextHash = buildHash({
+          view: 'reader',
+          magazineId: mag.id,
+          page: nextPage,
+        });
         window.history.pushState(null, '', nextHash);
       }
     },
