@@ -22,6 +22,8 @@ export function BottomBar({
   showThumbnails,
   onToggleThumbnails,
   darkDesk,
+  isPdfMagazine = false,
+  magazineTitle = '',
 }) {
   const [editingPage, setEditingPage] = useState(false);
   const [inputValue, setInputValue] = useState(String(currentPage));
@@ -64,8 +66,9 @@ export function BottomBar({
       ? `Página ${activePages[0]}–${activePages[1]} de ${numPages}`
       : `Página ${currentPage} de ${numPages}`;
 
-  const currentSectionTitle =
-    PAGE_TITLES[activePages[0]] || PAGE_TITLES[currentPage] || '';
+  const currentSectionTitle = isPdfMagazine
+    ? magazineTitle
+    : PAGE_TITLES[activePages[0]] || PAGE_TITLES[currentPage] || '';
 
   return (
     <footer

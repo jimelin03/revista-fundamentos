@@ -330,6 +330,78 @@
   animation: lightboxIn 170ms ease-out both;
 }
 
+/* --- Animaciones del Lector de Portadas 3D y pestaña Leer / No leer --- */
+@keyframes coverModalBackdrop {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes coverSheetRise {
+  0% {
+    opacity: 0;
+    transform: translateY(28px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes coverCrackOpen {
+  0% {
+    transform: perspective(1400px) rotateY(0deg);
+  }
+  100% {
+    transform: perspective(1400px) rotateY(-24deg);
+  }
+}
+
+@keyframes coverEnterReader {
+  0% {
+    opacity: 1;
+    transform: perspective(1400px) scale(1) rotateY(-24deg);
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(1400px) scale(1.26) rotateY(-58deg);
+  }
+}
+
+@keyframes captionFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.anim-cover-backdrop {
+  animation: coverModalBackdrop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-cover-sheet {
+  animation: coverSheetRise 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-cover-crack {
+  animation: coverCrackOpen 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.anim-cover-entering {
+  animation: coverEnterReader 320ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.anim-caption-up {
+  animation: captionFadeUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* Esquina doblada sutil al pasar el ratón (clickable corner curl) */
 .corner-peel-right {
   background: linear-gradient(

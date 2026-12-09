@@ -1,4 +1,5 @@
 import {
+  Home,
   BookOpen,
   FileText,
   ZoomIn,
@@ -15,9 +16,13 @@ import {
   Download,
   Printer,
   Sparkles,
+  Bookmark,
+  Share2,
 } from 'lucide-react';
 
 export function TopBar({
+  magazine,
+  onGoHome,
   sidebarOpen,
   onToggleSidebar,
   viewMode,
@@ -37,6 +42,10 @@ export function TopBar({
   onToggleSound,
   laserActive,
   onToggleLaser,
+  isBookmarked,
+  bookmarksCount,
+  onToggleBookmark,
+  onOpenShare,
   onPrintPdf,
   pdfUrl,
 }) {
@@ -51,6 +60,10 @@ export function TopBar({
   const activeBtn = darkDesk
     ? 'bg-amber-600/25 text-amber-300 ring-1 ring-amber-500/40'
     : 'bg-amber-700/12 text-amber-900 ring-1 ring-amber-700/25';
+
+  const bookmarkActiveBtn = darkDesk
+    ? 'bg-amber-500/22 text-amber-300 ring-1 ring-amber-500/45'
+    : 'bg-amber-600/15 text-amber-800 ring-1 ring-amber-700/35';
 
   const laserActiveBtn = darkDesk
     ? 'bg-red-500/22 text-red-300 ring-1 ring-red-500/45'
@@ -68,38 +81,55 @@ export function TopBar({
     ? 'text-stone-400 hover:text-stone-200'
     : 'text-stone-600 hover:text-stone-900';
 
+  const isNative = magazine?.kind !== 'pdf';
+
   return (
     <header
       className={`relative z-30 flex items-center justify-between gap-2 px-3 sm:px-5 h-14 border-b backdrop-blur-md transition-colors duration-200 ${surface}`}
     >
-      {/* Izquierda: Índice + cabecera editorial */}
-      <div className="flex items-center gap-2.5 min-w-0">
+      {/* Izquierda: Botón Casa (Librería) + Índice + título dinámico de la revista */}
+      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+        <button
+          type="button"
+          onClick={onGoHome}
+          title="Ir a la biblioteca de portadas"
+          aria-label="Ir a la biblioteca de portadas"
+          className={`inline-flex items-center justify-center p-2 rounded-lg transition-colors cursor-pointer ${subtleBtn}`}
+        >
+          <Home className="w-4 h-4 shrink-0" />
+        </button>
+
+        <div className="h-5 w-px bg-stone-400/30" />
+
         <button
           type="button"
           onClick={onToggleSidebar}
-          title="Abrir o cerrar índice lateral"
+          title="Abrir o cerrar índice, miniaturas y guardadas"
           aria-label="Índice lateral"
           aria-expanded={sidebarOpen}
-          className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+          className={`relative inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
             sidebarOpen ? activeBtn : subtleBtn
           }`}
         >
           <PanelLeft className="w-4 h-4 shrink-0" />
           <span className="hidden sm:inline">Índice</span>
+          {bookmarksCount > 0 && (
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-600 shrink-0" />
+          )}
         </button>
 
         <div className="h-5 w-px bg-stone-400/30 hidden xl:block" />
 
         <div className="min-w-0 hidden xl:flex flex-col leading-tight">
           <span className="font-editorial font-semibold text-[15px] tracking-tight truncate">
-            La Gaceta Educativa
+            {magazine?.title || 'La Gaceta Educativa'}
           </span>
           <span
-            className={`text-[11px] tracking-wide uppercase truncate ${
+            className={`text-[11px] tracking-wide truncate ${
               darkDesk ? 'text-stone-400' : 'text-stone-500'
             }`}
           >
-            Edición especial · El STEAM es el futuro
+            {magazine?.author || 'Edición especial STEAM'}
           </span>
         </div>
       </div>
@@ -142,26 +172,55 @@ export function TopBar({
         </button>
       </div>
 
-      {/* Derecha: Buscador, Zoom, Puntero, Sonido, Descarga, Ambiente y Pantalla completa */}
+      {/* Derecha: Buscar, Marcapáginas, Compartir/QR, Zoom, Puntero, Sonido, Imprimir/PDF, Tema, Pantalla completa */}
       <div className="flex items-center gap-1 shrink-0">
-        {/* Buscador interno */}
+        {isNative && (
+          <button
+            type="button"
+            onClick={onToggleSearch}
+            title="Buscar en la revista (Ctrl/⌘ + F)"
+            aria-label="Buscar en la revista"
+            aria-expanded={searchOpen}
+            className={`p-2 rounded-lg transition-colors cursor-pointer ${
+              searchOpen ? activeBtn : subtleBtn
+            }`}
+          >
+            <Search className="w-4 h-4 shrink-0" />
+          </button>
+        )}
+
+        {/* Marcapáginas de la página actual */}
         <button
           type="button"
-          onClick={onToggleSearch}
-          title="Buscar en la revista (Ctrl/⌘ + F)"
-          aria-label="Buscar en la revista"
-          aria-expanded={searchOpen}
-          className={`inline-flex items-center gap-1.5 p-2 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-            searchOpen ? activeBtn : subtleBtn
+          onClick={onToggleBookmark}
+          title={
+            isBookmarked
+              ? 'Quitar marcapáginas de esta página (B)'
+              : 'Guardar esta página en marcapáginas (B)'
+          }
+          aria-label="Marcapáginas"
+          aria-pressed={isBookmarked}
+          className={`p-2 rounded-lg transition-colors cursor-pointer ${
+            isBookmarked ? bookmarkActiveBtn : subtleBtn
           }`}
         >
-          <Search className="w-4 h-4 shrink-0" />
-          <span className="hidden lg:inline">Buscar</span>
+          <Bookmark className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
+        </button>
+
+        {/* Compartir enlace y QR en grande */}
+        <button
+          type="button"
+          onClick={onOpenShare}
+          title="Compartir enlace y código QR en grande"
+          aria-label="Compartir enlace y código QR"
+          className={`p-2 rounded-lg transition-colors cursor-pointer ${subtleBtn}`}
+        >
+          <Share2 className="w-4 h-4" />
         </button>
 
         {/* Controles de Zoom */}
         <div
-          className={`flex items-center rounded-xl border px-1 py-0.5 ${pillGroup}`}
+          className={`hidden sm:flex items-center rounded-xl border px-1 py-0.5 ${pillGroup}`}
           role="group"
           aria-label="Controles de zoom"
         >
@@ -180,7 +239,7 @@ export function TopBar({
             type="button"
             onClick={onResetZoom}
             title="Ajustar a pantalla (0)"
-            className={`px-1.5 sm:px-2 py-1 text-xs font-semibold tabular-nums rounded-md transition-colors cursor-pointer ${subtleBtn}`}
+            className={`px-1.5 py-1 text-xs font-semibold tabular-nums rounded-md transition-colors cursor-pointer ${subtleBtn}`}
           >
             {Math.round(zoom * 100)}%
           </button>
@@ -209,7 +268,7 @@ export function TopBar({
           )}
         </div>
 
-        {/* Puntero luminoso de presentación */}
+        {/* Puntero luminoso */}
         <button
           type="button"
           onClick={onToggleLaser}
@@ -218,23 +277,23 @@ export function TopBar({
               ? 'Desactivar puntero de presentación (L)'
               : 'Activar puntero luminoso para exponer (L)'
           }
-          aria-label="Puntero luminoso de presentación"
+          aria-label="Puntero luminoso"
           aria-pressed={laserActive}
-          className={`p-2 rounded-lg transition-colors cursor-pointer ${
+          className={`p-2 rounded-lg transition-colors cursor-pointer hidden md:inline-flex ${
             laserActive ? laserActiveBtn : subtleBtn
           }`}
         >
           <Sparkles className="w-4 h-4" />
         </button>
 
-        {/* Sonido de paso de página */}
+        {/* Sonido de papel */}
         <button
           type="button"
           onClick={onToggleSound}
           title={soundEnabled ? 'Silenciar sonido de papel' : 'Activar sonido de papel'}
           aria-label="Sonido de paso de página"
           aria-pressed={soundEnabled}
-          className={`p-2 rounded-lg transition-colors cursor-pointer hidden sm:inline-flex ${subtleBtn}`}
+          className={`p-2 rounded-lg transition-colors cursor-pointer hidden lg:inline-flex ${subtleBtn}`}
         >
           {soundEnabled ? (
             <Volume2 className="w-4 h-4" />
@@ -243,34 +302,38 @@ export function TopBar({
           )}
         </button>
 
-        {/* Imprimir / Guardar PDF maquetado */}
-        <button
-          type="button"
-          onClick={onPrintPdf}
-          title="Imprimir o guardar PDF maquetado en A4"
-          aria-label="Imprimir o guardar PDF maquetado"
-          className={`p-2 rounded-lg transition-colors cursor-pointer hidden sm:inline-flex ${subtleBtn}`}
-        >
-          <Printer className="w-4 h-4" />
-        </button>
+        {/* Imprimir / Guardar PDF A4 (para revistas nativas) */}
+        {isNative && (
+          <button
+            type="button"
+            onClick={onPrintPdf}
+            title="Imprimir o guardar PDF maquetado en A4"
+            aria-label="Imprimir o guardar PDF maquetado"
+            className={`p-2 rounded-lg transition-colors cursor-pointer hidden lg:inline-flex ${subtleBtn}`}
+          >
+            <Printer className="w-4 h-4" />
+          </button>
+        )}
 
-        {/* Descarga directa del PDF original */}
-        <a
-          href={pdfUrl}
-          download="Revista fundamentos.pdf"
-          title="Descargar PDF original"
-          aria-label="Descargar PDF original"
-          className={`p-2 rounded-lg transition-colors cursor-pointer hidden md:inline-flex ${subtleBtn}`}
-        >
-          <Download className="w-4 h-4" />
-        </a>
+        {/* Descargar PDF */}
+        {pdfUrl && (
+          <a
+            href={pdfUrl}
+            download={`${magazine?.title || 'Revista'}.pdf`}
+            title="Descargar PDF original"
+            aria-label="Descargar PDF original"
+            className={`p-2 rounded-lg transition-colors cursor-pointer hidden xl:inline-flex ${subtleBtn}`}
+          >
+            <Download className="w-4 h-4" />
+          </a>
+        )}
 
-        {/* Ambiente cálido / oscuro */}
+        {/* Ambiente biblioteca tarde / nocturna */}
         <button
           type="button"
           onClick={onToggleDeskTheme}
-          title={darkDesk ? 'Cambiar a fondo editorial cálido' : 'Cambiar a fondo oscuro de lectura'}
-          aria-label="Cambiar fondo editorial"
+          title={darkDesk ? 'Cambiar a biblioteca de tarde' : 'Cambiar a biblioteca nocturna'}
+          aria-label="Cambiar ambiente de biblioteca"
           className={`p-2 rounded-lg transition-colors cursor-pointer hidden md:inline-flex ${subtleBtn}`}
         >
           {darkDesk ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}

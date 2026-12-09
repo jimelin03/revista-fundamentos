@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
 import { MagazinePage } from './MagazinePage';
+import { UniversalPdfSheet } from './UniversalPdfSheet';
 
 /**
  * Capa animada 3D de paso de hoja física sobre el lomo central.
- * Renderiza la cara saliente y la cara entrante directamente con la maquetación vectorial nativa.
+ * Compatible tanto con revistas nativas como con portafolios PDF de compañeros.
  */
-export function PageFlipOverlay({ flipState, width, height, onComplete }) {
+export function PageFlipOverlay({ magazine, flipState, width, height, zoom = 1, onComplete }) {
   useEffect(() => {
     if (!flipState) return;
     const timer = setTimeout(() => {
@@ -17,6 +18,25 @@ export function PageFlipOverlay({ flipState, width, height, onComplete }) {
   if (!flipState) return null;
 
   const { mode, direction, frontPage, backPage } = flipState;
+  const isPdf = magazine?.kind === 'pdf';
+
+  const renderFace = (pageNumber) =>
+    isPdf ? (
+      <UniversalPdfSheet
+        pdfUrl={magazine.pdfUrl}
+        pageNumber={pageNumber}
+        width={width}
+        height={height}
+        zoom={zoom}
+      />
+    ) : (
+      <MagazinePage
+        pageNumber={pageNumber}
+        width={width}
+        height={height}
+        interactive={false}
+      />
+    );
 
   if (mode === 'spread') {
     const isNext = direction === 'next';
@@ -26,14 +46,12 @@ export function PageFlipOverlay({ flipState, width, height, onComplete }) {
         style={{ perspective: '2200px' }}
         aria-hidden="true"
       >
-        {/* Sombra proyectada sobre la página opuesta mientras gira la hoja */}
         <div
           className={`absolute top-0 bottom-0 w-1/2 ${
             isNext ? 'left-0 flip-cast-shadow-left' : 'right-0 flip-cast-shadow-right'
           }`}
         />
 
-        {/* Hoja física 3D girando sobre el lomo */}
         <div
           className={`absolute top-0 bottom-0 ${
             isNext ? 'right-0 flip-leaf-next' : 'left-0 flip-leaf-prev'
@@ -45,23 +63,16 @@ export function PageFlipOverlay({ flipState, width, height, onComplete }) {
             transformStyle: 'preserve-3d',
           }}
         >
-          {/* Cara frontal (página que se levanta) */}
           <div
             className={`absolute inset-0 overflow-hidden bg-[#f3f0e5] ${
               isNext ? 'spine-right' : 'spine-left'
             }`}
             style={{ backfaceVisibility: 'hidden' }}
           >
-            <MagazinePage
-              pageNumber={frontPage}
-              width={width}
-              height={height}
-              interactive={false}
-            />
+            {renderFace(frontPage)}
             <div className="flip-sheen-front absolute inset-0" />
           </div>
 
-          {/* Cara trasera (página que aterriza en el lado opuesto) */}
           <div
             className={`absolute inset-0 overflow-hidden bg-[#f3f0e5] ${
               isNext ? 'spine-left' : 'spine-right'
@@ -71,12 +82,7 @@ export function PageFlipOverlay({ flipState, width, height, onComplete }) {
               transform: 'rotateY(180deg)',
             }}
           >
-            <MagazinePage
-              pageNumber={backPage}
-              width={width}
-              height={height}
-              interactive={false}
-            />
+            {renderFace(backPage)}
             <div className="flip-sheen-back absolute inset-0" />
           </div>
         </div>
@@ -101,12 +107,7 @@ export function PageFlipOverlay({ flipState, width, height, onComplete }) {
           backfaceVisibility: 'hidden',
         }}
       >
-        <MagazinePage
-          pageNumber={frontPage}
-          width={width}
-          height={height}
-          interactive={false}
-        />
+        {renderFace(frontPage)}
         <div className="flip-sheen-front absolute inset-0" />
       </div>
     </div>

@@ -1,27 +1,32 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Bookmark } from 'lucide-react';
 import { MagazinePage, LOGICAL_WIDTH, LOGICAL_HEIGHT } from './components/MagazinePage';
+import { UniversalPdfSheet, loadPdfMagazine } from './components/UniversalPdfSheet';
 import { PageFlipOverlay } from './components/PageFlipOverlay';
 import { SearchPopover } from './components/SearchPopover';
 import { LaserPointerOverlay } from './components/LaserPointerOverlay';
 import { ImageLightbox } from './components/ImageLightbox';
+import { LibraryView } from './components/LibraryView';
+import { LibraryBackdrop } from './components/LibraryBackdrop';
+import { ShareModal } from './components/ShareModal';
 import { TopBar } from './components/TopBar';
 import { BottomBar } from './components/BottomBar';
 import { SidebarIndex } from './components/SidebarIndex';
 import { ThumbnailBar } from './components/ThumbnailBar';
 import { MAGAZINE_PAGES } from './data/magazinePages';
+import { getMagazineById } from './data/libraryCatalog';
+import {
+  useLibraryProgress,
+  parseLocationHash,
+  buildHash,
+} from './hooks/useLibraryProgress';
 import { playPaperTurnSound } from './utils/paperSound';
 
-const PDF_URL = `${import.meta.env.BASE_URL}${encodeURIComponent('Revista fundamentos.pdf')}`;
-const TOTAL_PAGES = MAGAZINE_PAGES.length;
-const ASPECT_RATIO = LOGICAL_WIDTH / LOGICAL_HEIGHT;
+const DEFAULT_ASPECT = LOGICAL_WIDTH / LOGICAL_HEIGHT;
 const MIN_ZOOM = 0.6;
 const MAX_ZOOM = 2.5;
 const ZOOM_STEP = 0.2;
 
-/**
- * Recopila las URLs de imágenes usadas en una página para precargarlas en caché del navegador.
- */
 function collectPageImages(page) {
   if (!page) return [];
   const urls = [];
@@ -98,20 +103,18 @@ function preloadPagesAssets(pageNumbers) {
 }
 
 /**
- * Calcula qué páginas se muestran en pantalla según el modo de lectura y la página actual.
- * En Vista Revista (doble página): portada (1) y contraportada (última hoja) se muestran
- * centradas solas; las páginas interiores van en pliegos enfrentados ([2,3]..[26,27]),
- * y si sobra una última página interior (28), se muestra sola antes de cerrar con la contraportada (29).
+ * Calcula las páginas visibles en pantalla según modo de lectura.
+ * Portada (1) y contraportada (última si aplica) van centradas solas;
+ * el resto en pliegos enfrentados.
  */
-function getVisiblePages(currentPage, viewMode, numPages) {
+function getVisiblePages(currentPage, viewMode, numPages, hasDedicatedBackCover) {
   if (!numPages) return [];
   const clamped = Math.min(Math.max(1, currentPage), numPages);
-  const lastPageIsBackCover = MAGAZINE_PAGES[numPages - 1]?.type === 'back-cover';
 
   if (
     viewMode === 'single' ||
     clamped === 1 ||
-    (lastPageIsBackCover && clamped === numPages)
+    (hasDedicatedBackCover && clamped === numPages)
   ) {
     return [clamped];
   }
@@ -119,15 +122,92 @@ function getVisiblePages(currentPage, viewMode, numPages) {
   const leftPage = clamped % 2 === 0 ? clamped : clamped - 1;
   const rightPage = leftPage + 1;
 
-  if (lastPageIsBackCover && rightPage === numPages) {
+  if (hasDedicatedBackCover && rightPage === numPages) {
     return [leftPage];
   }
 
   return rightPage <= numPages ? [leftPage, rightPage] : [leftPage];
 }
 
+/**
+ * Cinta visual de marcapáginas en la esquina superior derecha de una página guardada.
+ */
+function BookmarkRibbon({ active, onClick }) {
+  if (!active) return null;
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick?.();
+      }}
+      title="Página guardada en marcapáginas (clic para quitar)"
+      aria-label="Quitar marcapáginas"
+      className="absolute top-0 right-4 z-15 w-6 h-9 bg-amber-600/95 hover:bg-amber-700 text-amber-50 flex items-start justify-center pt-1.5 shadow-md transition-transform hover:translate-y-0.5 cursor-pointer print:hidden"
+      style={{
+        clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%)',
+      }}
+    >
+      <Bookmark className="w-3 h-3 fill-current" />
+    </button>
+  );
+}
+
 export default function App() {
-  const [currentPage, setCurrentPage] = useState(1);
+  const { progressMap, setLastPage, toggleBookmark, getMagazineProgress } =
+    useLibraryProgress();
+
+  // Estado inicial sincronizado con el hash de URL (#libreria, #revista/<id>/p/<n>)
+  const initialRoute = useMemo(() => parseLocationHash('la-gaceta-educativa'), []);
+  const [activeView, setActiveView] = useState(initialRoute.view);
+  const [activeMagazineId, setActiveMagazineId] = useState(
+    () => getMagazineById(initialRoute.magazineId).id,
+  );
+  const [currentPage, setCurrentPage] = useState(() => {
+    if (initialRoute.page) return initialRoute.page;
+    const saved = getMagazineProgress(getMagazineById(initialRoute.magazineId).id);
+    return saved?.lastPage || 1;
+  });
+
+  const activeMagazine = useMemo(
+    () => getMagazineById(activeMagazineId),
+    [activeMagazineId],
+  );
+  const isPdfMagazine = activeMagazine.kind === 'pdf';
+
+  // Metadatos dinámicos para revistas universales en PDF de compañeros
+  const [pdfMeta, setPdfMeta] = useState({ numPages: 0, aspectRatio: DEFAULT_ASPECT });
+
+  useEffect(() => {
+    if (!isPdfMagazine || !activeMagazine.pdfUrl) {
+      setPdfMeta({ numPages: MAGAZINE_PAGES.length, aspectRatio: DEFAULT_ASPECT });
+      return;
+    }
+    let cancelled = false;
+    loadPdfMagazine(activeMagazine.pdfUrl)
+      .then(async (doc) => {
+        if (cancelled || !doc) return;
+        const first = await doc.getPage(1);
+        if (cancelled) return;
+        const vp = first.getViewport({ scale: 1 });
+        setPdfMeta({
+          numPages: doc.numPages,
+          aspectRatio: vp.width / vp.height,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isPdfMagazine, activeMagazine.pdfUrl]);
+
+  const totalPages = isPdfMagazine
+    ? pdfMeta.numPages || activeMagazine.pagesCount || 1
+    : MAGAZINE_PAGES.length;
+  const aspectRatio = isPdfMagazine ? pdfMeta.aspectRatio : DEFAULT_ASPECT;
+  const hasDedicatedBackCover =
+    !isPdfMagazine && MAGAZINE_PAGES[totalPages - 1]?.type === 'back-cover';
+
   const [jumpKey, setJumpKey] = useState(0);
   const [flipState, setFlipState] = useState(null);
 
@@ -150,53 +230,135 @@ export default function App() {
   const [laserActive, setLaserActive] = useState(false);
   const [isPreparingPrint, setIsPreparingPrint] = useState(false);
   const [lightbox, setLightbox] = useState({ items: [], index: null });
+  const [shareModal, setShareModal] = useState({ open: false, defaultTarget: 'page' });
 
   const appRef = useRef(null);
   const stageRef = useRef(null);
   const [stageSize, setStageSize] = useState({ width: 1024, height: 700 });
   const touchStartRef = useRef(null);
 
-  // 1. Adaptación a pantallas estrechas
+  const magProgress = getMagazineProgress(activeMagazine.id);
+  const bookmarks = magProgress.bookmarks || [];
+
+  // Guardar progreso de lectura automáticamente al navegar
+  useEffect(() => {
+    if (activeView === 'reader' && totalPages > 0) {
+      const clamped = Math.min(Math.max(1, currentPage), totalPages);
+      setLastPage(activeMagazine.id, clamped, totalPages);
+    }
+  }, [activeView, activeMagazine.id, currentPage, totalPages, setLastPage]);
+
+  // Sincronizar URL con la página actual para poder recargar o compartir sin perder el sitio
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (activeView === 'library') {
+      if (window.location.hash !== '#libreria') {
+        window.history.replaceState(null, '', '#libreria');
+      }
+      return;
+    }
+    const targetHash =
+      activeMagazine.id === 'la-gaceta-educativa' && currentPage === 1
+        ? ''
+        : buildHash({
+            view: 'reader',
+            magazineId: activeMagazine.id,
+            page: currentPage,
+          });
+    if (window.location.hash !== targetHash) {
+      window.history.replaceState(
+        null,
+        '',
+        targetHash || window.location.pathname + window.location.search,
+      );
+    }
+  }, [activeView, activeMagazine.id, currentPage]);
+
+  // Soportar botón Atrás / Adelante del navegador y cambios manuales de hash
+  useEffect(() => {
+    const onHashChange = () => {
+      const parsed = parseLocationHash('la-gaceta-educativa');
+      setActiveView(parsed.view);
+      if (parsed.view === 'reader') {
+        const mag = getMagazineById(parsed.magazineId);
+        setActiveMagazineId(mag.id);
+        if (parsed.page) {
+          setCurrentPage(parsed.page);
+        }
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const handleGoHome = useCallback(() => {
+    setLaserActive(false);
+    setSearchOpen(false);
+    setSidebarOpen(false);
+    setLightbox({ items: [], index: null });
+    setActiveView('library');
+    if (typeof window !== 'undefined' && window.location.hash !== '#libreria') {
+      window.history.pushState(null, '', '#libreria');
+    }
+  }, []);
+
+  const handleOpenMagazine = useCallback(
+    (magId, targetPage) => {
+      const mag = getMagazineById(magId);
+      const saved = getMagazineProgress(mag.id);
+      const nextPage = targetPage || saved?.lastPage || 1;
+      setActiveMagazineId(mag.id);
+      setCurrentPage(nextPage);
+      setFlipState(null);
+      setJumpKey((k) => k + 1);
+      setZoom(1);
+      setSearchOpen(false);
+      setSearchQuery('');
+      setActiveView('reader');
+      if (typeof window !== 'undefined') {
+        const nextHash =
+          mag.id === 'la-gaceta-educativa' && nextPage === 1
+            ? window.location.pathname + window.location.search
+            : buildHash({ view: 'reader', magazineId: mag.id, page: nextPage });
+        window.history.pushState(null, '', nextHash);
+      }
+    },
+    [getMagazineProgress],
+  );
+
+  // Adaptación a pantallas estrechas
   useEffect(() => {
     const onResize = () => {
       const mobile = window.innerWidth < 820;
       setIsMobile(mobile);
-      if (mobile) {
-        setViewMode('single');
-      }
+      if (mobile) setViewMode('single');
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  // 2. Medir escenario disponible para ajustar la revista con precisión
+  // Medir escenario disponible
   useEffect(() => {
+    if (activeView !== 'reader') return;
     const node = stageRef.current;
     if (!node) return;
-
     const updateSize = () => {
-      setStageSize({
-        width: node.clientWidth,
-        height: node.clientHeight,
-      });
+      setStageSize({ width: node.clientWidth, height: node.clientHeight });
     };
-
     updateSize();
     const ro = new ResizeObserver(updateSize);
     ro.observe(node);
     return () => ro.disconnect();
-  }, [sidebarOpen, showThumbnails]);
+  }, [sidebarOpen, showThumbnails, activeView]);
 
-  // 3. Sincronizar pantalla completa
+  // Pantalla completa
   useEffect(() => {
-    const handleFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
-    };
+    const handleFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', handleFsChange);
     return () => document.removeEventListener('fullscreenchange', handleFsChange);
   }, []);
 
-  // Limpiar modo impresión al terminar
+  // Limpiar modo impresión
   useEffect(() => {
     const onAfterPrint = () => setIsPreparingPrint(false);
     window.addEventListener('afterprint', onAfterPrint);
@@ -205,12 +367,13 @@ export default function App() {
 
   const effectiveMode = isMobile ? 'single' : viewMode;
   const visiblePages = useMemo(
-    () => getVisiblePages(currentPage, effectiveMode, TOTAL_PAGES),
-    [currentPage, effectiveMode],
+    () => getVisiblePages(currentPage, effectiveMode, totalPages, hasDedicatedBackCover),
+    [currentPage, effectiveMode, totalPages, hasDedicatedBackCover],
   );
 
-  // 4. Precarga instantánea en segundo plano de las imágenes de los pliegos contiguos
+  // Precarga de imágenes contiguas en revista nativa
   useEffect(() => {
+    if (isPdfMagazine || activeView !== 'reader') return;
     const minP = visiblePages[0] || 1;
     const maxP = visiblePages[visiblePages.length - 1] || 1;
     const neighbors = [
@@ -221,10 +384,10 @@ export default function App() {
       maxP + 4,
       minP - 1,
       minP - 2,
-    ].filter((p) => p >= 1 && p <= TOTAL_PAGES);
+    ].filter((p) => p >= 1 && p <= totalPages);
 
     preloadPagesAssets(neighbors);
-  }, [visiblePages]);
+  }, [visiblePages, isPdfMagazine, activeView, totalPages]);
 
   const isSpreadOpen = visiblePages.length === 2;
   const { pageWidth, pageHeight } = useMemo(() => {
@@ -237,28 +400,33 @@ export default function App() {
     const pagesCount = isSpreadOpen ? 2 : 1;
     const maxSingleW = availW / pagesCount;
 
-    let baseW = availH * ASPECT_RATIO;
+    let baseW = availH * aspectRatio;
     let baseH = availH;
 
     if (baseW > maxSingleW) {
       baseW = maxSingleW;
-      baseH = baseW / ASPECT_RATIO;
+      baseH = baseW / aspectRatio;
     }
 
     return {
       pageWidth: Math.round(baseW * zoom),
       pageHeight: Math.round(baseH * zoom),
     };
-  }, [stageSize, isSpreadOpen, zoom, isMobile]);
+  }, [stageSize, isSpreadOpen, zoom, isMobile, aspectRatio]);
 
   const canPrev = visiblePages.length > 0 && visiblePages[0] > 1;
   const canNext =
-    visiblePages.length > 0 && visiblePages[visiblePages.length - 1] < TOTAL_PAGES;
+    visiblePages.length > 0 && visiblePages[visiblePages.length - 1] < totalPages;
 
   const navigateTo = useCallback(
     (targetPage, direction = 'jump') => {
-      const clamped = Math.min(Math.max(1, targetPage), TOTAL_PAGES);
-      const nextVisible = getVisiblePages(clamped, effectiveMode, TOTAL_PAGES);
+      const clamped = Math.min(Math.max(1, targetPage), totalPages);
+      const nextVisible = getVisiblePages(
+        clamped,
+        effectiveMode,
+        totalPages,
+        hasDedicatedBackCover,
+      );
 
       if (
         nextVisible.length === visiblePages.length &&
@@ -311,7 +479,7 @@ export default function App() {
         stageRef.current.scrollTo({ top: 0, left: 0, behavior: 'auto' });
       }
     },
-    [effectiveMode, visiblePages, soundEnabled],
+    [effectiveMode, visiblePages, soundEnabled, totalPages, hasDedicatedBackCover],
   );
 
   const handleNext = useCallback(() => {
@@ -326,26 +494,23 @@ export default function App() {
     if (effectiveMode === 'spread') {
       if (firstVisible <= 2) {
         navigateTo(1, 'prev');
-      } else if (
-        firstVisible === TOTAL_PAGES &&
-        MAGAZINE_PAGES[TOTAL_PAGES - 1]?.type === 'back-cover'
-      ) {
-        navigateTo(TOTAL_PAGES - 1, 'prev');
+      } else if (firstVisible === totalPages && hasDedicatedBackCover) {
+        navigateTo(totalPages - 1, 'prev');
       } else {
         navigateTo(firstVisible - 2, 'prev');
       }
     } else {
       navigateTo(firstVisible - 1, 'prev');
     }
-  }, [canPrev, visiblePages, effectiveMode, navigateTo]);
+  }, [canPrev, visiblePages, effectiveMode, navigateTo, totalPages, hasDedicatedBackCover]);
 
   const handleFirst = useCallback(() => {
     if (canPrev) navigateTo(1, 'jump');
   }, [canPrev, navigateTo]);
 
   const handleLast = useCallback(() => {
-    if (canNext) navigateTo(TOTAL_PAGES, 'jump');
-  }, [canNext, navigateTo]);
+    if (canNext) navigateTo(totalPages, 'jump');
+  }, [canNext, navigateTo, totalPages]);
 
   const handleZoomIn = useCallback(() => {
     setZoom((z) => Math.min(MAX_ZOOM, Number((z + ZOOM_STEP).toFixed(2))));
@@ -400,17 +565,32 @@ export default function App() {
   }, []);
 
   const handlePrintPdf = useCallback(() => {
-    preloadPagesAssets(Array.from({ length: TOTAL_PAGES }, (_, i) => i + 1));
+    if (isPdfMagazine) return;
+    preloadPagesAssets(Array.from({ length: totalPages }, (_, i) => i + 1));
     setIsPreparingPrint(true);
     setTimeout(() => {
       window.print();
     }, 180);
-  }, []);
+  }, [isPdfMagazine, totalPages]);
 
-  // Atajos de teclado
+  const primaryVisiblePage = visiblePages[0] || currentPage;
+  const isSpreadBookmarked = visiblePages.some((p) => bookmarks.includes(p));
+
+  const handleToggleCurrentBookmark = useCallback(() => {
+    // Si ya hay alguna página del pliego guardada, la quitamos; si no, guardamos la primera visible
+    const already = visiblePages.find((p) => bookmarks.includes(p));
+    toggleBookmark(activeMagazine.id, already || primaryVisiblePage);
+  }, [visiblePages, bookmarks, toggleBookmark, activeMagazine.id, primaryVisiblePage]);
+
+  // Atajos de teclado dentro del lector
   useEffect(() => {
+    if (activeView !== 'reader' || shareModal.open) return;
     const onKeyDown = (e) => {
-      if ((e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'k')) {
+      if (
+        !isPdfMagazine &&
+        (e.metaKey || e.ctrlKey) &&
+        (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'k')
+      ) {
         e.preventDefault();
         setSearchOpen(true);
         return;
@@ -447,6 +627,9 @@ export default function App() {
       } else if (e.key === 'l' || e.key === 'L') {
         e.preventDefault();
         setLaserActive((v) => !v);
+      } else if (e.key === 'b' || e.key === 'B') {
+        e.preventDefault();
+        handleToggleCurrentBookmark();
       } else if (e.key === 'Escape') {
         if (laserActive) setLaserActive(false);
         else if (searchOpen) setSearchOpen(false);
@@ -465,9 +648,13 @@ export default function App() {
     handleZoomOut,
     handleResetZoom,
     handleToggleFullscreen,
+    handleToggleCurrentBookmark,
     sidebarOpen,
     searchOpen,
     laserActive,
+    activeView,
+    shareModal.open,
+    isPdfMagazine,
   ]);
 
   // Zoom con Ctrl/Cmd + rueda del ratón
@@ -483,15 +670,11 @@ export default function App() {
     };
     node.addEventListener('wheel', onWheel, { passive: false });
     return () => node.removeEventListener('wheel', onWheel);
-  }, [handleZoomIn, handleZoomOut]);
+  }, [handleZoomIn, handleZoomOut, activeView]);
 
-  // Swipe horizontal táctil
   const onTouchStart = (e) => {
     if (zoom > 1 || laserActive || e.touches.length !== 1) return;
-    touchStartRef.current = {
-      x: e.touches[0].clientX,
-      y: e.touches[0].clientY,
-    };
+    touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
   };
 
   const onTouchEnd = (e) => {
@@ -511,10 +694,10 @@ export default function App() {
     : 'bg-[#fcfaf5]/90 hover:bg-white text-stone-800 border-stone-300/85 shadow-md';
 
   const leftStackLayers = isSpreadOpen
-    ? Math.min(4, Math.max(1, Math.round((visiblePages[0] / TOTAL_PAGES) * 4)))
+    ? Math.min(4, Math.max(1, Math.round((visiblePages[0] / totalPages) * 4)))
     : 0;
   const rightStackLayers = isSpreadOpen
-    ? Math.min(4, Math.max(1, Math.round(((TOTAL_PAGES - visiblePages[1]) / TOTAL_PAGES) * 4)))
+    ? Math.min(4, Math.max(1, Math.round(((totalPages - visiblePages[1]) / totalPages) * 4)))
     : 0;
 
   const displayLeftPage =
@@ -529,245 +712,306 @@ export default function App() {
 
   const allowCornerClick = zoom <= 1 && !laserActive;
 
+  const displayPageLabelForShare = useMemo(() => {
+    if (isPdfMagazine) return String(primaryVisiblePage);
+    const meta = MAGAZINE_PAGES[primaryVisiblePage - 1];
+    return meta?.pageNum ? String(meta.pageNum) : null;
+  }, [isPdfMagazine, primaryVisiblePage]);
+
+  const renderPageContent = (pageNumber) =>
+    isPdfMagazine ? (
+      <UniversalPdfSheet
+        pdfUrl={activeMagazine.pdfUrl}
+        pageNumber={pageNumber}
+        width={pageWidth}
+        height={pageHeight}
+        zoom={zoom}
+      />
+    ) : (
+      <MagazinePage
+        pageNumber={pageNumber}
+        width={pageWidth}
+        height={pageHeight}
+        searchQuery={searchQuery}
+        interactive={!laserActive}
+        onOpenImage={handleOpenImage}
+      />
+    );
+
   return (
     <>
-      <div
-        ref={appRef}
-        className={`screen-viewer-root h-screen w-screen flex flex-col overflow-hidden transition-colors duration-300 ${
-          darkDesk ? 'desk-dark text-stone-100' : 'desk-warm text-stone-900'
-        }`}
-      >
-        <TopBar
-          sidebarOpen={sidebarOpen}
-          onToggleSidebar={() => setSidebarOpen((v) => !v)}
-          viewMode={effectiveMode}
-          onChangeViewMode={(mode) => {
-            setFlipState(null);
-            setViewMode(mode);
-            setJumpKey((k) => k + 1);
-          }}
-          zoom={zoom}
-          onZoomIn={handleZoomIn}
-          onZoomOut={handleZoomOut}
-          onResetZoom={handleResetZoom}
-          isFullscreen={isFullscreen}
-          onToggleFullscreen={handleToggleFullscreen}
+      {activeView === 'library' ? (
+        <LibraryView
+          activeMagazineId={activeMagazine.id}
+          progressMap={progressMap}
+          onOpenMagazine={handleOpenMagazine}
+          onOpenShareLibrary={() =>
+            setShareModal({ open: true, defaultTarget: 'library' })
+          }
           darkDesk={darkDesk}
           onToggleDeskTheme={() => setDarkDesk((v) => !v)}
-          isMobile={isMobile}
-          searchOpen={searchOpen}
-          onToggleSearch={() => setSearchOpen((v) => !v)}
-          soundEnabled={soundEnabled}
-          onToggleSound={() => setSoundEnabled((v) => !v)}
-          laserActive={laserActive}
-          onToggleLaser={() => setLaserActive((v) => !v)}
-          onPrintPdf={handlePrintPdf}
-          pdfUrl={PDF_URL}
         />
+      ) : (
+        <div
+          ref={appRef}
+          className={`screen-viewer-root relative h-screen w-screen flex flex-col overflow-hidden transition-colors duration-300 ${
+            darkDesk ? 'desk-dark text-stone-100' : 'desk-warm text-stone-900'
+          }`}
+        >
+          <LibraryBackdrop darkDesk={darkDesk} mode="reader" />
 
-        <SearchPopover
-          open={searchOpen}
-          onClose={() => setSearchOpen(false)}
-          query={searchQuery}
-          onChangeQuery={setSearchQuery}
-          onSelectPage={(page) => navigateTo(page, 'jump')}
-          darkDesk={darkDesk}
-        />
-
-        <div className="relative flex-1 flex min-h-0 overflow-hidden">
-          <SidebarIndex
-            open={sidebarOpen}
-            onClose={() => setSidebarOpen(false)}
-            numPages={TOTAL_PAGES}
-            activePages={visiblePages}
-            onSelectPage={(page) => navigateTo(page, 'jump')}
+          <TopBar
+            magazine={activeMagazine}
+            onGoHome={handleGoHome}
+            sidebarOpen={sidebarOpen}
+            onToggleSidebar={() => setSidebarOpen((v) => !v)}
+            viewMode={effectiveMode}
+            onChangeViewMode={(mode) => {
+              setFlipState(null);
+              setViewMode(mode);
+              setJumpKey((k) => k + 1);
+            }}
+            zoom={zoom}
+            onZoomIn={handleZoomIn}
+            onZoomOut={handleZoomOut}
+            onResetZoom={handleResetZoom}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={handleToggleFullscreen}
             darkDesk={darkDesk}
+            onToggleDeskTheme={() => setDarkDesk((v) => !v)}
+            isMobile={isMobile}
+            searchOpen={searchOpen}
+            onToggleSearch={() => setSearchOpen((v) => !v)}
+            soundEnabled={soundEnabled}
+            onToggleSound={() => setSoundEnabled((v) => !v)}
+            laserActive={laserActive}
+            onToggleLaser={() => setLaserActive((v) => !v)}
+            isBookmarked={isSpreadBookmarked}
+            bookmarksCount={bookmarks.length}
+            onToggleBookmark={handleToggleCurrentBookmark}
+            onOpenShare={() =>
+              setShareModal({ open: true, defaultTarget: 'page' })
+            }
+            onPrintPdf={handlePrintPdf}
+            pdfUrl={activeMagazine.pdfUrl}
           />
 
-          <main className="relative flex-1 flex flex-col min-w-0 min-h-0">
-            {canPrev && (
-              <button
-                type="button"
-                onClick={handlePrev}
-                aria-label="Página anterior"
-                title="Página anterior (←)"
-                className={`absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-30 flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full border backdrop-blur-md transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer ${navArrowStyle}`}
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-            )}
-
-            {canNext && (
-              <button
-                type="button"
-                onClick={handleNext}
-                aria-label="Página siguiente"
-                title="Página siguiente (→)"
-                className={`absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-30 flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full border backdrop-blur-md transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer ${navArrowStyle}`}
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            )}
-
-            <LaserPointerOverlay
-              active={laserActive}
-              onClose={() => setLaserActive(false)}
-              clearTrigger={currentPage}
-              darkDesk={darkDesk}
-            />
-
-            <div
-              ref={stageRef}
-              onTouchStart={onTouchStart}
-              onTouchEnd={onTouchEnd}
-              className="flex-1 overflow-auto thin-scroll flex"
-            >
-              <div className="m-auto px-4 sm:px-14 py-4 sm:py-5 flex items-center justify-center">
-                <div
-                  key={`${jumpKey}-${effectiveMode}`}
-                  className="relative flex items-stretch anim-turn-jump"
-                >
-                  {isSpreadOpen && leftStackLayers > 0 && (
-                    <div
-                      aria-hidden="true"
-                      className="hidden sm:block my-[2px] rounded-l-[2px] border-y border-l border-stone-400/45 bg-gradient-to-r from-[#dcd5c5] via-[#ede8dc] to-[#e4decf]"
-                      style={{ width: `${leftStackLayers * 2}px` }}
-                    />
-                  )}
-
-                  <div
-                    className={`relative flex ${
-                      isSpreadOpen
-                        ? 'rounded-[3px]'
-                        : visiblePages[0] === 1
-                          ? 'rounded-r-[6px] rounded-l-[2px]'
-                          : visiblePages[0] === TOTAL_PAGES
-                            ? 'rounded-l-[6px] rounded-r-[2px]'
-                            : 'rounded-[3px]'
-                    } ${darkDesk ? 'magazine-shadow-dark' : 'magazine-shadow-warm'}`}
-                  >
-                    {isSpreadOpen ? (
-                      <>
-                        <div className="relative spine-left overflow-hidden rounded-l-[3px]">
-                          <MagazinePage
-                            pageNumber={displayLeftPage}
-                            width={pageWidth}
-                            height={pageHeight}
-                            searchQuery={searchQuery}
-                            interactive={!laserActive}
-                            onOpenImage={handleOpenImage}
-                          />
-                        </div>
-
-                        <div
-                          aria-hidden="true"
-                          className="w-px bg-stone-900/20 shrink-0 z-10"
-                        />
-
-                        <div className="relative spine-right overflow-hidden rounded-r-[3px]">
-                          <MagazinePage
-                            pageNumber={displayRightPage}
-                            width={pageWidth}
-                            height={pageHeight}
-                            searchQuery={searchQuery}
-                            interactive={!laserActive}
-                            onOpenImage={handleOpenImage}
-                          />
-                        </div>
-                      </>
-                    ) : (
-                      <div
-                        className={`relative overflow-hidden ${
-                          visiblePages[0] === 1
-                            ? 'cover-spine rounded-r-[6px] rounded-l-[2px]'
-                            : visiblePages[0] === TOTAL_PAGES
-                              ? 'back-cover-spine rounded-l-[6px] rounded-r-[2px]'
-                              : 'rounded-[3px]'
-                        }`}
-                      >
-                        <MagazinePage
-                          pageNumber={visiblePages[0]}
-                          width={pageWidth}
-                          height={pageHeight}
-                          searchQuery={searchQuery}
-                          interactive={!laserActive}
-                          onOpenImage={handleOpenImage}
-                        />
-                      </div>
-                    )}
-
-                    {/* Esquina inferior izquierda clicable */}
-                    {allowCornerClick && canPrev && (
-                      <button
-                        type="button"
-                        onClick={handlePrev}
-                        aria-label="Pasar a la página anterior"
-                        title="Haz clic en la esquina para volver atrás"
-                        className="group absolute bottom-0 left-0 z-15 w-14 h-14 cursor-pointer focus:outline-none"
-                      >
-                        <span className="block absolute bottom-0 left-0 w-0 h-0 group-hover:w-11 group-hover:h-11 transition-all duration-200 ease-out corner-peel-left rounded-tr-[4px]" />
-                      </button>
-                    )}
-
-                    {/* Esquina inferior derecha clicable */}
-                    {allowCornerClick && canNext && (
-                      <button
-                        type="button"
-                        onClick={handleNext}
-                        aria-label="Pasar a la página siguiente"
-                        title="Haz clic en la esquina para pasar página"
-                        className="group absolute bottom-0 right-0 z-15 w-14 h-14 cursor-pointer focus:outline-none"
-                      >
-                        <span className="block absolute bottom-0 right-0 w-0 h-0 group-hover:w-11 group-hover:h-11 transition-all duration-200 ease-out corner-peel-right rounded-tl-[4px]" />
-                      </button>
-                    )}
-
-                    <PageFlipOverlay
-                      key={flipState?.id || 'idle'}
-                      flipState={flipState}
-                      width={pageWidth}
-                      height={pageHeight}
-                      onComplete={() => setFlipState(null)}
-                    />
-                  </div>
-
-                  {isSpreadOpen && rightStackLayers > 0 && (
-                    <div
-                      aria-hidden="true"
-                      className="hidden sm:block my-[2px] rounded-r-[2px] border-y border-r border-stone-400/45 bg-gradient-to-l from-[#dcd5c5] via-[#ede8dc] to-[#e4decf]"
-                      style={{ width: `${rightStackLayers * 2}px` }}
-                    />
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <ThumbnailBar
-              open={showThumbnails}
-              numPages={TOTAL_PAGES}
-              activePages={visiblePages}
+          {!isPdfMagazine && (
+            <SearchPopover
+              open={searchOpen}
+              onClose={() => setSearchOpen(false)}
+              query={searchQuery}
+              onChangeQuery={setSearchQuery}
               onSelectPage={(page) => navigateTo(page, 'jump')}
               darkDesk={darkDesk}
             />
-          </main>
-        </div>
+          )}
 
-        <BottomBar
-          currentPage={visiblePages[0] || currentPage}
-          activePages={visiblePages}
-          numPages={TOTAL_PAGES}
-          canPrev={canPrev}
-          canNext={canNext}
-          onFirst={handleFirst}
-          onPrev={handlePrev}
-          onNext={handleNext}
-          onLast={handleLast}
-          onGoToPage={(page) => navigateTo(page, 'jump')}
-          showThumbnails={showThumbnails}
-          onToggleThumbnails={() => setShowThumbnails((v) => !v)}
-          darkDesk={darkDesk}
-        />
-      </div>
+          <div className="relative z-10 flex-1 flex min-h-0 overflow-hidden">
+            <SidebarIndex
+              open={sidebarOpen}
+              onClose={() => setSidebarOpen(false)}
+              magazine={activeMagazine}
+              numPages={totalPages}
+              activePages={visiblePages}
+              bookmarks={bookmarks}
+              onToggleBookmark={(page) => toggleBookmark(activeMagazine.id, page)}
+              onSelectPage={(page) => navigateTo(page, 'jump')}
+              darkDesk={darkDesk}
+            />
+
+            <main className="relative flex-1 flex flex-col min-w-0 min-h-0">
+              {canPrev && (
+                <button
+                  type="button"
+                  onClick={handlePrev}
+                  aria-label="Página anterior"
+                  title="Página anterior (←)"
+                  className={`absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-30 flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full border backdrop-blur-md transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer ${navArrowStyle}`}
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+              )}
+
+              {canNext && (
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  aria-label="Página siguiente"
+                  title="Página siguiente (→)"
+                  className={`absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-30 flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full border backdrop-blur-md transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer ${navArrowStyle}`}
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              )}
+
+              <LaserPointerOverlay
+                active={laserActive}
+                onClose={() => setLaserActive(false)}
+                clearTrigger={currentPage}
+                darkDesk={darkDesk}
+              />
+
+              <div
+                ref={stageRef}
+                onTouchStart={onTouchStart}
+                onTouchEnd={onTouchEnd}
+                className="flex-1 overflow-auto thin-scroll flex"
+              >
+                <div className="m-auto px-4 sm:px-14 py-4 sm:py-5 flex items-center justify-center">
+                  <div
+                    key={`${jumpKey}-${effectiveMode}-${activeMagazine.id}`}
+                    className="relative flex items-stretch anim-turn-jump"
+                  >
+                    {isSpreadOpen && leftStackLayers > 0 && (
+                      <div
+                        aria-hidden="true"
+                        className="hidden sm:block my-[2px] rounded-l-[2px] border-y border-l border-stone-400/45 bg-gradient-to-r from-[#dcd5c5] via-[#ede8dc] to-[#e4decf]"
+                        style={{ width: `${leftStackLayers * 2}px` }}
+                      />
+                    )}
+
+                    <div
+                      className={`relative flex ${
+                        isSpreadOpen
+                          ? 'rounded-[3px]'
+                          : visiblePages[0] === 1
+                            ? 'rounded-r-[6px] rounded-l-[2px]'
+                            : visiblePages[0] === totalPages && hasDedicatedBackCover
+                              ? 'rounded-l-[6px] rounded-r-[2px]'
+                              : 'rounded-[3px]'
+                      } ${darkDesk ? 'magazine-shadow-dark' : 'magazine-shadow-warm'}`}
+                    >
+                      {isSpreadOpen ? (
+                        <>
+                          <div className="relative spine-left overflow-hidden rounded-l-[3px]">
+                            {renderPageContent(displayLeftPage)}
+                            <BookmarkRibbon
+                              active={bookmarks.includes(displayLeftPage)}
+                              onClick={() => toggleBookmark(activeMagazine.id, displayLeftPage)}
+                            />
+                          </div>
+
+                          <div
+                            aria-hidden="true"
+                            className="w-px bg-stone-900/20 shrink-0 z-10"
+                          />
+
+                          <div className="relative spine-right overflow-hidden rounded-r-[3px]">
+                            {renderPageContent(displayRightPage)}
+                            <BookmarkRibbon
+                              active={bookmarks.includes(displayRightPage)}
+                              onClick={() => toggleBookmark(activeMagazine.id, displayRightPage)}
+                            />
+                          </div>
+                        </>
+                      ) : (
+                        <div
+                          className={`relative overflow-hidden ${
+                            visiblePages[0] === 1
+                              ? 'cover-spine rounded-r-[6px] rounded-l-[2px]'
+                              : visiblePages[0] === totalPages && hasDedicatedBackCover
+                                ? 'back-cover-spine rounded-l-[6px] rounded-r-[2px]'
+                                : 'rounded-[3px]'
+                          }`}
+                        >
+                          {renderPageContent(visiblePages[0])}
+                          <BookmarkRibbon
+                            active={bookmarks.includes(visiblePages[0])}
+                            onClick={() => toggleBookmark(activeMagazine.id, visiblePages[0])}
+                          />
+                        </div>
+                      )}
+
+                      {/* Esquinas clicables */}
+                      {allowCornerClick && canPrev && (
+                        <button
+                          type="button"
+                          onClick={handlePrev}
+                          aria-label="Pasar a la página anterior"
+                          title="Haz clic en la esquina para volver atrás"
+                          className="group absolute bottom-0 left-0 z-15 w-14 h-14 cursor-pointer focus:outline-none"
+                        >
+                          <span className="block absolute bottom-0 left-0 w-0 h-0 group-hover:w-11 group-hover:h-11 transition-all duration-200 ease-out corner-peel-left rounded-tr-[4px]" />
+                        </button>
+                      )}
+
+                      {allowCornerClick && canNext && (
+                        <button
+                          type="button"
+                          onClick={handleNext}
+                          aria-label="Pasar a la página siguiente"
+                          title="Haz clic en la esquina para pasar página"
+                          className="group absolute bottom-0 right-0 z-15 w-14 h-14 cursor-pointer focus:outline-none"
+                        >
+                          <span className="block absolute bottom-0 right-0 w-0 h-0 group-hover:w-11 group-hover:h-11 transition-all duration-200 ease-out corner-peel-right rounded-tl-[4px]" />
+                        </button>
+                      )}
+
+                      <PageFlipOverlay
+                        key={flipState?.id || 'idle'}
+                        magazine={activeMagazine}
+                        flipState={flipState}
+                        width={pageWidth}
+                        height={pageHeight}
+                        zoom={zoom}
+                        onComplete={() => setFlipState(null)}
+                      />
+                    </div>
+
+                    {isSpreadOpen && rightStackLayers > 0 && (
+                      <div
+                        aria-hidden="true"
+                        className="hidden sm:block my-[2px] rounded-r-[2px] border-y border-r border-stone-400/45 bg-gradient-to-l from-[#dcd5c5] via-[#ede8dc] to-[#e4decf]"
+                        style={{ width: `${rightStackLayers * 2}px` }}
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <ThumbnailBar
+                open={showThumbnails}
+                magazine={activeMagazine}
+                numPages={totalPages}
+                activePages={visiblePages}
+                bookmarks={bookmarks}
+                onSelectPage={(page) => navigateTo(page, 'jump')}
+                darkDesk={darkDesk}
+              />
+            </main>
+          </div>
+
+          <BottomBar
+            currentPage={visiblePages[0] || currentPage}
+            activePages={visiblePages}
+            numPages={totalPages}
+            canPrev={canPrev}
+            canNext={canNext}
+            onFirst={handleFirst}
+            onPrev={handlePrev}
+            onNext={handleNext}
+            onLast={handleLast}
+            onGoToPage={(page) => navigateTo(page, 'jump')}
+            showThumbnails={showThumbnails}
+            onToggleThumbnails={() => setShowThumbnails((v) => !v)}
+            darkDesk={darkDesk}
+            isPdfMagazine={isPdfMagazine}
+            magazineTitle={activeMagazine.title}
+          />
+        </div>
+      )}
+
+      {/* Modal Compartir y QR en grande (accesible desde la librería y desde cualquier página) */}
+      <ShareModal
+        open={shareModal.open}
+        onClose={() => setShareModal((s) => ({ ...s, open: false }))}
+        defaultTarget={shareModal.defaultTarget}
+        magazine={activeMagazine}
+        currentPage={primaryVisiblePage}
+        displayPageLabel={displayPageLabelForShare}
+        darkDesk={darkDesk}
+      />
 
       {/* Visor ampliado de imágenes (Lightbox) */}
       <ImageLightbox
@@ -777,8 +1021,8 @@ export default function App() {
         onClose={handleCloseLightbox}
       />
 
-      {/* Pliego limpio para imprimir / guardar como PDF A4 (solo se monta al imprimir) */}
-      {isPreparingPrint && (
+      {/* Pliego limpio para imprimir / guardar como PDF A4 */}
+      {isPreparingPrint && !isPdfMagazine && (
         <div className="print-only-sheet">
           {MAGAZINE_PAGES.map((pg) => (
             <div key={pg.sheet} className="print-page-slot">

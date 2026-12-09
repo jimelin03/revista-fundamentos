@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { Bookmark } from 'lucide-react';
 import { MAGAZINE_PAGES } from '../data/magazinePages';
 import { MagazinePage, LOGICAL_WIDTH, LOGICAL_HEIGHT } from './MagazinePage';
+import { AutoPdfThumb } from './UniversalPdfSheet';
 
-function LazyStripThumb({ pageNumber, width = 56 }) {
+function LazyStripThumb({ magazine, pageNumber, width = 56 }) {
   const ref = useRef(null);
   const [visible, setVisible] = useState(pageNumber <= 12);
   const height = Math.round((width * LOGICAL_HEIGHT) / LOGICAL_WIDTH);
@@ -31,12 +33,20 @@ function LazyStripThumb({ pageNumber, width = 56 }) {
       style={{ width: `${width}px`, height: `${height}px` }}
     >
       {visible ? (
-        <MagazinePage
-          pageNumber={pageNumber}
-          width={width}
-          height={height}
-          interactive={false}
-        />
+        magazine?.kind === 'pdf' ? (
+          <AutoPdfThumb
+            pdfUrl={magazine.pdfUrl}
+            pageNumber={pageNumber}
+            alt={`Página ${pageNumber}`}
+          />
+        ) : (
+          <MagazinePage
+            pageNumber={pageNumber}
+            width={width}
+            height={height}
+            interactive={false}
+          />
+        )
       ) : (
         <div className="w-full h-full flex items-center justify-center text-[9px] text-stone-400">
           {pageNumber}
@@ -48,12 +58,15 @@ function LazyStripThumb({ pageNumber, width = 56 }) {
 
 export function ThumbnailBar({
   open,
+  magazine,
   numPages,
   activePages,
+  bookmarks = [],
   onSelectPage,
   darkDesk,
 }) {
   const activeRef = useRef(null);
+  const isNative = magazine?.kind !== 'pdf';
 
   useEffect(() => {
     if (open && activeRef.current) {
@@ -81,14 +94,23 @@ export function ThumbnailBar({
       <div className="flex items-center gap-2.5 overflow-x-auto thin-scroll pb-1">
         {pages.map((pageNum) => {
           const isActive = activePages.includes(pageNum);
-          const pgMeta = MAGAZINE_PAGES[pageNum - 1];
+          const isSaved = bookmarks.includes(pageNum);
+          const pgMeta = isNative ? MAGAZINE_PAGES[pageNum - 1] : null;
+          const label = isNative
+            ? pgMeta?.pageNum
+              ? String(pgMeta.pageNum)
+              : pageNum === 1
+                ? 'P'
+                : 'C'
+            : String(pageNum);
+
           return (
             <button
               key={pageNum}
               ref={pageNum === activePages[0] ? activeRef : null}
               type="button"
               onClick={() => onSelectPage(pageNum)}
-              className={`shrink-0 flex flex-col items-center gap-1 p-1 rounded-lg transition-all cursor-pointer ${
+              className={`relative shrink-0 flex flex-col items-center gap-1 p-1 rounded-lg transition-all cursor-pointer ${
                 isActive
                   ? darkDesk
                     ? 'bg-amber-500/25 ring-2 ring-amber-400'
@@ -98,9 +120,14 @@ export function ThumbnailBar({
                     : 'opacity-80 hover:opacity-100 hover:bg-stone-200/80'
               }`}
             >
-              <LazyStripThumb pageNumber={pageNum} width={56} />
+              {isSaved && (
+                <span className="absolute -top-0.5 right-0.5 z-10 text-amber-600">
+                  <Bookmark className="w-3 h-3 fill-current drop-shadow" />
+                </span>
+              )}
+              <LazyStripThumb magazine={magazine} pageNumber={pageNum} width={56} />
               <span className="text-[10px] font-medium tabular-nums leading-none">
-                {pgMeta?.pageNum ? String(pgMeta.pageNum) : pageNum === 1 ? 'P' : 'C'}
+                {label}
               </span>
             </button>
           );
