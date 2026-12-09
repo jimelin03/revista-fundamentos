@@ -1,0 +1,451 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    overflow: hidden;
+  }
+}
+
+.font-editorial {
+  font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+}
+
+/* Warm editorial desk texture */
+.desk-warm {
+  background-color: #e7e1d6;
+  background-image:
+    radial-gradient(ellipse at 50% 35%, rgba(255, 252, 245, 0.7) 0%, rgba(224, 215, 200, 0.45) 65%, rgba(202, 191, 173, 0.55) 100%);
+}
+
+.desk-dark {
+  background-color: #191817;
+  background-image:
+    radial-gradient(ellipse at 50% 35%, rgba(56, 51, 45, 0.55) 0%, rgba(25, 24, 23, 0.92) 70%, rgba(16, 15, 14, 1) 100%);
+}
+
+/* Realistic magazine elevation shadows */
+.magazine-shadow-warm {
+  box-shadow:
+    0 24px 55px -16px rgba(42, 34, 24, 0.28),
+    0 10px 24px -10px rgba(42, 34, 24, 0.2),
+    0 2px 6px rgba(42, 34, 24, 0.12);
+}
+
+.magazine-shadow-dark {
+  box-shadow:
+    0 28px 65px -12px rgba(0, 0, 0, 0.72),
+    0 12px 28px -8px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+/* Realistic spine / central fold gradients for facing pages */
+.spine-left::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 34px;
+  pointer-events: none;
+  z-index: 5;
+  background: linear-gradient(
+    to left,
+    rgba(28, 22, 16, 0.24) 0%,
+    rgba(28, 22, 16, 0.11) 18%,
+    rgba(28, 22, 16, 0.04) 48%,
+    rgba(28, 22, 16, 0) 100%
+  );
+}
+
+.spine-right::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 34px;
+  pointer-events: none;
+  z-index: 5;
+  background: linear-gradient(
+    to right,
+    rgba(28, 22, 16, 0.2) 0%,
+    rgba(255, 255, 255, 0.18) 6%,
+    rgba(28, 22, 16, 0.09) 22%,
+    rgba(28, 22, 16, 0.03) 50%,
+    rgba(28, 22, 16, 0) 100%
+  );
+}
+
+/* Cover spine subtle highlight on the left edge */
+.cover-spine::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 18px;
+  pointer-events: none;
+  z-index: 5;
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.22) 0%,
+    rgba(255, 255, 255, 0.16) 24%,
+    rgba(0, 0, 0, 0.06) 45%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+/* Back cover spine subtle highlight on the right edge */
+.back-cover-spine::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  pointer-events: none;
+  z-index: 5;
+  background: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.28) 0%,
+    rgba(255, 255, 255, 0.14) 24%,
+    rgba(0, 0, 0, 0.08) 45%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+/* --- pdf.js v5 Transparent Selectable TextLayer --- */
+.textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  text-align: initial;
+  transform-origin: 0 0;
+  z-index: 2;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor, 1) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+
+.textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.textLayer .markedContent {
+  display: contents;
+}
+
+.textLayer ::selection {
+  background: rgba(217, 119, 6, 0.28);
+  color: transparent;
+}
+
+.textLayer span.pdf-search-hit {
+  background-color: rgba(245, 158, 11, 0.36);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1.5px rgba(217, 119, 6, 0.55);
+}
+
+/* --- Paso de página realista 3D sobre el lomo --- */
+@keyframes flipLeafNext {
+  0% {
+    transform: rotateY(0deg);
+    box-shadow: -4px 0 14px rgba(0, 0, 0, 0.06);
+  }
+  45% {
+    box-shadow: -28px 0 42px rgba(25, 18, 10, 0.32);
+  }
+  55% {
+    box-shadow: 28px 0 42px rgba(25, 18, 10, 0.32);
+  }
+  100% {
+    transform: rotateY(-180deg);
+    box-shadow: 4px 0 12px rgba(0, 0, 0, 0.04);
+  }
+}
+
+@keyframes flipLeafPrev {
+  0% {
+    transform: rotateY(0deg);
+    box-shadow: 4px 0 14px rgba(0, 0, 0, 0.06);
+  }
+  45% {
+    box-shadow: 28px 0 42px rgba(25, 18, 10, 0.32);
+  }
+  55% {
+    box-shadow: -28px 0 42px rgba(25, 18, 10, 0.32);
+  }
+  100% {
+    transform: rotateY(180deg);
+    box-shadow: -4px 0 12px rgba(0, 0, 0, 0.04);
+  }
+}
+
+@keyframes flipSingleNext {
+  0% {
+    transform: rotateY(0deg);
+    opacity: 1;
+  }
+  65% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: rotateY(-108deg);
+    opacity: 0;
+  }
+}
+
+@keyframes flipSinglePrev {
+  0% {
+    transform: rotateY(0deg);
+    opacity: 1;
+  }
+  65% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: rotateY(108deg);
+    opacity: 0;
+  }
+}
+
+@keyframes flipCastShadow {
+  0% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes flipSheen {
+  0% {
+    opacity: 0;
+  }
+  48% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.flip-leaf-next {
+  animation: flipLeafNext 460ms cubic-bezier(0.32, 0.08, 0.22, 1) forwards;
+}
+
+.flip-leaf-prev {
+  animation: flipLeafPrev 460ms cubic-bezier(0.32, 0.08, 0.22, 1) forwards;
+}
+
+.flip-single-next {
+  animation: flipSingleNext 420ms cubic-bezier(0.32, 0.08, 0.22, 1) forwards;
+}
+
+.flip-single-prev {
+  animation: flipSinglePrev 420ms cubic-bezier(0.32, 0.08, 0.22, 1) forwards;
+}
+
+.flip-cast-shadow-left {
+  background: linear-gradient(to left, rgba(20, 14, 8, 0.24) 0%, rgba(20, 14, 8, 0) 65%);
+  animation: flipCastShadow 460ms ease-in-out forwards;
+}
+
+.flip-cast-shadow-right {
+  background: linear-gradient(to right, rgba(20, 14, 8, 0.24) 0%, rgba(20, 14, 8, 0) 65%);
+  animation: flipCastShadow 460ms ease-in-out forwards;
+}
+
+.flip-sheen-front {
+  background: linear-gradient(
+    to right,
+    rgba(255, 255, 255, 0) 15%,
+    rgba(255, 252, 245, 0.22) 52%,
+    rgba(20, 14, 8, 0.16) 100%
+  );
+  animation: flipSheen 460ms ease-in-out forwards;
+}
+
+.flip-sheen-back {
+  background: linear-gradient(
+    to left,
+    rgba(255, 255, 255, 0) 15%,
+    rgba(255, 252, 245, 0.2) 52%,
+    rgba(20, 14, 8, 0.14) 100%
+  );
+  animation: flipSheen 460ms ease-in-out forwards;
+}
+
+/* Transición suave para saltos directos desde índice/deslizador */
+@keyframes spreadFade {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.996);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.anim-turn-jump {
+  animation: spreadFade 210ms ease-out both;
+}
+
+@keyframes lightboxIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.anim-lightbox-in {
+  animation: lightboxIn 170ms ease-out both;
+}
+
+/* Esquina doblada sutil al pasar el ratón (clickable corner curl) */
+.corner-peel-right {
+  background: linear-gradient(
+    135deg,
+    transparent 50%,
+    rgba(40, 32, 22, 0.14) 51%,
+    rgba(252, 249, 240, 0.96) 56%,
+    rgba(235, 229, 214, 0.98) 100%
+  );
+  box-shadow: -3px -3px 10px rgba(28, 22, 14, 0.16);
+}
+
+.corner-peel-left {
+  background: linear-gradient(
+    225deg,
+    transparent 50%,
+    rgba(40, 32, 22, 0.14) 51%,
+    rgba(252, 249, 240, 0.96) 56%,
+    rgba(235, 229, 214, 0.98) 100%
+  );
+  box-shadow: 3px -3px 10px rgba(28, 22, 14, 0.16);
+}
+
+/* Sleek custom range slider */
+input[type='range'].editorial-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  outline: none;
+}
+
+input[type='range'].editorial-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #b45309;
+  border: 2px solid #fffbeb;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+
+input[type='range'].editorial-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+  background: #92400e;
+}
+
+input[type='range'].editorial-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #b45309;
+  border: 2px solid #fffbeb;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+}
+
+/* Thin custom scrollbars */
+.thin-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(120, 113, 108, 0.3);
+  border-radius: 9999px;
+}
+
+.thin-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 113, 108, 0.52);
+}
+
+/* Exportación / impresión limpia A4 (31 páginas exactas) */
+.print-only-sheet {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #f3f0e5 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .screen-viewer-root {
+    display: none !important;
+  }
+
+  .print-only-sheet {
+    display: block !important;
+  }
+
+  .print-page-slot {
+    width: 210mm;
+    height: 297mm;
+    page-break-after: always;
+    break-after: page;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
