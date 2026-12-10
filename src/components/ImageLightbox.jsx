@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
-import { X, ZoomIn, ZoomOut, RotateCcw, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  X,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+} from 'lucide-react';
 
 /**
  * Visor ampliado (Lightbox) para inspeccionar en grande cualquier imagen,
@@ -68,13 +76,19 @@ export function ImageLightbox({
 
   // Ajuste proporcional ceñido al recuadro (sin bandas vacías y sin pixelar iconos pequeños)
   const computeDisplayStyle = () => {
+    const heightRatio = current.href ? 0.67 : 0.74;
     if (!naturalSize) {
-      return { maxWidth: 'min(82vw, 1020px)', maxHeight: '74vh', width: 'auto', height: 'auto' };
+      return {
+        maxWidth: 'min(82vw, 1020px)',
+        maxHeight: `${Math.round(heightRatio * 100)}vh`,
+        width: 'auto',
+        height: 'auto',
+      };
     }
     const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
     const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
     const maxW = Math.min(vw * 0.82, 1040);
-    const maxH = vh * 0.74;
+    const maxH = vh * heightRatio;
     const fitScale = Math.min(maxW / naturalSize.w, maxH / naturalSize.h, 2.2);
     const baseW = Math.round(naturalSize.w * fitScale);
     const baseH = Math.round(naturalSize.h * fitScale);
@@ -166,7 +180,11 @@ export function ImageLightbox({
       </div>
 
       {/* Área central de la imagen */}
-      <div className="relative flex-1 min-h-0 flex items-center justify-center overflow-auto thin-scroll px-6 sm:px-16 pb-6">
+      <div
+        className={`relative flex-1 min-h-0 flex items-center justify-center overflow-auto thin-scroll px-6 sm:px-16 ${
+          current.href ? 'pb-3' : 'pb-6'
+        }`}
+      >
         {hasMultiple && (
           <button
             type="button"
@@ -220,6 +238,24 @@ export function ImageLightbox({
           </button>
         )}
       </div>
+
+      {/* Botón verde «Abrir enlace» cuando la imagen lleva un enlace asociado */}
+      {current.href && (
+        <div
+          className="flex items-center justify-center pt-1 pb-2.5 shrink-0"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <a
+            href={current.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-gradient-to-b from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 active:scale-[0.98] text-white text-sm font-semibold tracking-wide shadow-[0_12px_30px_-6px_rgba(16,185,129,0.6)] ring-1 ring-emerald-300/45 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+          >
+            <span>Abrir enlace</span>
+            <ExternalLink className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+          </a>
+        </div>
+      )}
 
       {/* Pie discreto con ayuda rápida */}
       <div

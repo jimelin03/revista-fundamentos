@@ -140,6 +140,7 @@ function ZoomableImage({
   src,
   alt,
   pageLabel,
+  lightboxHref,
   interactive,
   onOpenImage,
   className = '',
@@ -166,7 +167,12 @@ function ZoomableImage({
       type="button"
       onClick={(e) => {
         e.stopPropagation();
-        onOpenImage({ src, alt: alt || 'Imagen de la revista', pageLabel });
+        onOpenImage({
+          src,
+          alt: alt || 'Imagen de la revista',
+          pageLabel,
+          href: lightboxHref || undefined,
+        });
       }}
       title="Haz clic para ver en grande"
       aria-label={`Ampliar imagen: ${alt || 'Imagen de la revista'}`}
@@ -400,6 +406,7 @@ function ColumnBlocks({ blocks, query, pageLabel, interactive, onOpenImage }) {
                   src={block.src}
                   alt={block.alt}
                   pageLabel={pageLabel}
+                  lightboxHref={block.lightboxHref}
                   interactive={interactive}
                   onOpenImage={onOpenImage}
                   imgClassName={baseImgClass}
