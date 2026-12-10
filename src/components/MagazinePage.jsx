@@ -342,27 +342,59 @@ function ColumnBlocks({ blocks, query, pageLabel, interactive, onOpenImage }) {
               }`}
             >
               {block.href ? (
-                <a
-                  href={block.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={`Abrir enlace externo: ${block.href}`}
-                  className="group inline-flex flex-col items-center gap-[4px] rounded-[6px] focus:outline-none focus:ring-2 focus:ring-indigo-600/60 cursor-pointer"
-                >
-                  <img
-                    src={block.src}
-                    alt={block.alt}
-                    draggable={false}
-                    className={`${baseImgClass} transition-transform duration-200 group-hover:scale-[1.03]`}
-                    style={{ maxHeight: `${block.maxHeight || 120}px` }}
-                  />
-                  {block.linkLabel && (
-                    <span className="inline-flex items-center gap-[3px] text-[8.3px] font-semibold text-indigo-800 underline underline-offset-2 group-hover:text-indigo-950">
-                      {block.linkLabel}
-                      <ExternalLink className="w-[8.5px] h-[8.5px]" />
-                    </span>
+                <div className="inline-flex flex-col items-center gap-[4px]">
+                  <a
+                    href={block.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    title={`Abrir enlace externo: ${block.href}`}
+                    className="group inline-flex flex-col items-center rounded-[6px] focus:outline-none focus:ring-2 focus:ring-indigo-600/60 cursor-pointer"
+                  >
+                    <img
+                      src={block.src}
+                      alt={block.alt}
+                      draggable={false}
+                      className={`${baseImgClass} transition-transform duration-200 group-hover:scale-[1.02]`}
+                      style={{ maxHeight: `${block.maxHeight || 120}px` }}
+                    />
+                  </a>
+                  {(block.linkLabel || (block.zoomable && interactive && onOpenImage)) && (
+                    <div className="inline-flex items-center gap-[8px]">
+                      {block.linkLabel && (
+                        <a
+                          href={block.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          title={`Abrir enlace externo: ${block.href}`}
+                          className="inline-flex items-center gap-[3px] text-[8.3px] font-semibold text-indigo-800 underline underline-offset-2 hover:text-indigo-950 cursor-pointer"
+                        >
+                          {block.linkLabel}
+                          <ExternalLink className="w-[8.5px] h-[8.5px]" />
+                        </a>
+                      )}
+                      {block.zoomable && interactive && onOpenImage && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenImage({
+                              src: block.src,
+                              alt: block.alt || 'Imagen de la revista',
+                              pageLabel,
+                            });
+                          }}
+                          title="Ampliar infografía"
+                          className="inline-flex items-center gap-[2.5px] text-[8.2px] font-medium text-stone-600 hover:text-stone-950 cursor-pointer print:hidden"
+                        >
+                          <ZoomIn className="w-[8.5px] h-[8.5px]" />
+                          Ampliar
+                        </button>
+                      )}
+                    </div>
                   )}
-                </a>
+                </div>
               ) : (
                 <ZoomableImage
                   src={block.src}

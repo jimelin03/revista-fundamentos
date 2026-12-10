@@ -63,7 +63,7 @@ function collectZoomableImages(page) {
   }
   const scanBlocks = (blocks = []) => {
     for (const b of blocks) {
-      if (b.kind === 'image' && b.src && !b.href) {
+      if (b.kind === 'image' && b.src && (!b.href || b.zoomable)) {
         list.push({ src: b.src, alt: b.alt || 'Imagen de la revista', pageLabel: label });
       } else if (b.kind === 'icon-list' && b.items) {
         b.items.forEach((it) => {
