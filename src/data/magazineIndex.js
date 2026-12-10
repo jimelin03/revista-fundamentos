@@ -1,5 +1,5 @@
 /**
- * Índice lateral de navegación siguiendo exactamente el orden real de las 29 páginas
+ * Índice lateral de navegación siguiendo exactamente el orden real de las 31 páginas
  * de la maqueta final.
  */
 export const MAGAZINE_SECTIONS = [
@@ -61,23 +61,25 @@ export const MAGAZINE_SECTIONS = [
   },
   {
     id: 'arte-ef',
-    label: 'Arte, sostenibilidad y Educación Física',
+    label: 'Arte, sostenibilidad, Educación Física y género',
     items: [
       { page: 21, title: 'Hablemos de la A de STEAM · Vivir sin arte' },
-      { page: 22, title: 'Niños contra la contaminación' },
-      { page: 23, title: '¿Y la Educación Física?' },
-      { page: 24, title: '¿Un proyecto de disfraz sin disfraz?' },
-      { page: 25, title: '¿Y los otros proyectos?' },
-      { page: 26, title: 'La Educación Física ignorada' },
+      { page: 22, title: 'Las abejas hacen cálculos matemáticos' },
+      { page: 23, title: 'Niños contra la contaminación' },
+      { page: 24, title: '¿Y la Educación Física?' },
+      { page: 25, title: '¿Un proyecto de disfraz sin disfraz?' },
+      { page: 26, title: '¿Y los otros proyectos?' },
+      { page: 27, title: 'La Educación Física ignorada' },
+      { page: 28, title: 'La imagen del STEAM · STEAM y género' },
     ],
   },
   {
     id: 'actividades',
     label: 'Juegos interactivos y cierre',
     items: [
-      { page: 27, title: 'Crucigrama, Sopa de letras y Sudoku STEAM' },
-      { page: 28, title: '¿Qué letra STEAM eres?' },
-      { page: 29, title: 'Contraportada' },
+      { page: 29, title: 'Crucigrama, Sopa de letras y Sudoku STEAM' },
+      { page: 30, title: '¿Qué letra STEAM eres?' },
+      { page: 31, title: 'Contraportada' },
     ],
   },
 ];

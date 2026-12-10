@@ -1,7 +1,7 @@
 /**
- * Contenido exacto de las 29 páginas de la maqueta final ("Revista fundamentos (3).pdf").
+ * Contenido exacto de las 31 páginas de la maqueta final ("Revista fundamentos (4).pdf").
  * - Textos replicados literalmente del PDF final, sin modificar contenido.
- * - Numeración limpia solo con número (1 a 27 en páginas interiores; portada y contraportada sin número).
+ * - Numeración limpia solo con número (1 a 29 en páginas interiores; portada y contraportada sin número).
  * - Sin encabezados ni pies decorativos de colores.
  */
 
@@ -1445,11 +1445,78 @@ export const MAGAZINE_PAGES = [
   },
 
   // =========================================================================
-  // HOJA 22 (Página 21) — NIÑOS CONTRA LA CONTAMINACIÓN
+  // HOJA 22 (Página 21) — LAS ABEJAS HACEN CÁLCULOS MATEMÁTICOS
   // =========================================================================
   {
     sheet: 22,
     pageNum: 21,
+    type: 'article',
+    left: [
+      { kind: 'h1', text: 'Las abejas hacen\ncálculos matemáticos' },
+      {
+        kind: 'p',
+        text: '¿Cuántas veces hemos escuchado que si se extinguen las abejas la humanidad desaparecería? Si preguntamos en la calle quién dijo dicha expresión, muchas personas dirían que fue Albert Einstein... Pues no es verdad, dicha expresión nunca fue verbalizada.',
+      },
+      {
+        kind: 'p',
+        text: 'Sin embargo, ya que estamos hablando de las abejas, debemos destacar que, en la actualidad, muchas especies de abejas están en peligro de extinción. Por ello, tomando como base social la situación de las abejas, es una oportunidad excelente para realizar un proyecto STEAM sobre ellas.',
+      },
+      {
+        kind: 'image',
+        src: ASSET('p22_abeja.png'),
+        alt: 'Abeja ilustrada',
+        maxHeight: 112,
+      },
+      {
+        kind: 'p',
+        parts: [
+          'El proyecto ',
+          { bi: 'Abejas zumbadoras' },
+          ' es uno de los proyectos más interesantes que hemos analizado hasta ahora. Concienciar sobre las abejas, trabajar sus panales, conocer sus bailes y conocer cómo viven las abejas toca todas las letras de STEAM, sin meterlas a presión.',
+        ],
+      },
+      {
+        kind: 'p',
+        text: 'A pesar de ser un proyecto que toca todas las letras, su vinculación de 6 a 9 años de edad, es decir, primer ciclo y parte del segundo ciclo de Educación Primaria, presenta una vinculación con la edad un poco errónea. Para mejorar y dar una enseñanza más adecuada, este proyecto podría vincularse mejor con el último curso del segundo ciclo y el tercer ciclo, puesto que los estudiantes son más maduros y competentes a nivel matemático y escolar.',
+      },
+    ],
+    right: [
+      {
+        kind: 'p',
+        text: 'Uno de los elementos más interesantes de este proyecto es conocer la forma en la que las abejas crean panales. En concreto, destacamos la forma hexagonal, siendo uno de los elementos geométricos más estables y seguros.',
+      },
+      {
+        kind: 'p',
+        text: 'Añadido a esto, conocer qué significan los bailes de las abejas permite la vinculación con otra área del currículo, una que permite la exteriorización de las emociones con el cuerpo, pero... ¿y su presencia?',
+      },
+      { kind: 'h2', text: 'Expresión corporal y\nlas abejas' },
+      {
+        kind: 'p',
+        text: 'El mismo proyecto tiene una sesión centrada en el conocimiento de los bailes de las abejas. Esta sesión, más allá de conocerla sobre el papel, sería fundamental que los estudiantes la viviesen con su propio cuerpo. Por ello, me gustaría destacar la importancia de mi área, la Educación Física.',
+      },
+      {
+        kind: 'p',
+        text: 'Arteaga Checa (2003) define la expresión corporal como medio para transmitir mensajes a través de los movimientos del cuerpo. Esta definición, junto a lo que hacen las abejas, es igual al 100 %.',
+      },
+      {
+        kind: 'p',
+        text: 'Con la Educación Física, los estudiantes podrán poner en práctica la transmisión de mensajes empleando los movimientos de las abejas, permitiéndoles interiorizar lo que hacen las abejas y divertirse con uno de los contenidos que más se suelen odiar, la expresión corporal.',
+      },
+      {
+        kind: 'image',
+        src: ASSET('p22_abejas_baile.png'),
+        alt: 'Abejas bailando — expresión corporal',
+        maxHeight: 138,
+      },
+    ],
+  },
+
+  // =========================================================================
+  // HOJA 23 (Página 22) — NIÑOS CONTRA LA CONTAMINACIÓN
+  // =========================================================================
+  {
+    sheet: 23,
+    pageNum: 22,
     type: 'article',
     left: [
       { kind: 'h1', text: 'Niños\ncontra\nla contaminación' },
@@ -1516,11 +1583,11 @@ export const MAGAZINE_PAGES = [
   },
 
   // =========================================================================
-  // HOJA 23 (Página 22) — ¿Y LA EDUCACIÓN FÍSICA?
+  // HOJA 24 (Página 23) — ¿Y LA EDUCACIÓN FÍSICA?
   // =========================================================================
   {
-    sheet: 23,
-    pageNum: 22,
+    sheet: 24,
+    pageNum: 23,
     type: 'article',
     left: [
       {
@@ -1583,11 +1650,11 @@ export const MAGAZINE_PAGES = [
   },
 
   // =========================================================================
-  // HOJA 24 (Página 23) — ¿UN PROYECTO DE DISFRAZ SIN DISFRAZ?
+  // HOJA 25 (Página 24) — ¿UN PROYECTO DE DISFRAZ SIN DISFRAZ?
   // =========================================================================
   {
-    sheet: 24,
-    pageNum: 23,
+    sheet: 25,
+    pageNum: 24,
     type: 'article',
     left: [
       { kind: 'h1', text: '¿Un proyecto de\ndisfraz sin disfraz?' },
@@ -1657,11 +1724,11 @@ export const MAGAZINE_PAGES = [
   },
 
   // =========================================================================
-  // HOJA 25 (Página 24) — ESTRUCTURA Y ¿Y LOS OTROS PROYECTOS?
+  // HOJA 26 (Página 25) — ESTRUCTURA Y ¿Y LOS OTROS PROYECTOS?
   // =========================================================================
   {
-    sheet: 25,
-    pageNum: 24,
+    sheet: 26,
+    pageNum: 25,
     type: 'article',
     left: [
       {
@@ -1751,11 +1818,11 @@ export const MAGAZINE_PAGES = [
   },
 
   // =========================================================================
-  // HOJA 26 (Página 25) — LA EDUCACIÓN FÍSICA IGNORADA + HIPERVÍNCULO REAL
+  // HOJA 27 (Página 26) — LA EDUCACIÓN FÍSICA IGNORADA + HIPERVÍNCULO REAL
   // =========================================================================
   {
-    sheet: 26,
-    pageNum: 25,
+    sheet: 27,
+    pageNum: 26,
     type: 'article',
     left: [
       {
@@ -1842,11 +1909,81 @@ export const MAGAZINE_PAGES = [
   },
 
   // =========================================================================
-  // HOJA 27 (Página 26) — CRUCIGRAMA, SOPA DE LETRAS Y SUDOKU STEAM (INTERACTIVOS)
+  // HOJA 28 (Página 27) — LA IMAGEN DEL STEAM · STEAM Y GÉNERO
   // =========================================================================
   {
-    sheet: 27,
-    pageNum: 26,
+    sheet: 28,
+    pageNum: 27,
+    type: 'article',
+    left: [
+      { kind: 'h1', text: 'La imagen del\nSTEAM' },
+      {
+        kind: 'p',
+        text: 'En la conferencia que tuvimos a través de Perusall, la ponente Digna Couso estuvo hablando sobre los proyectos STEAM desde su propia perspectiva. En concreto, se observaba cómo aportaba una visión más relacionada con las ciencias experimentales debido a su formación y vinculación con las enseñanzas en los diferentes niveles académicos.',
+      },
+      {
+        kind: 'p',
+        text: 'Con la visualización de esta charla, se pudo demostrar que la imagen STEAM y su significado son completamente diferentes de una persona a otra. En concreto, algunos pueden dar mucha más importancia a una letra determinada, o incluso eliminar una de ellas, siendo la más común la A de artes, debido a que esta se suele meter a calzador, buscando su presencia para maquillar el proyecto expuesto.',
+      },
+      {
+        kind: 'image',
+        src: ASSET('p28_pintura_ninos.png'),
+        alt: 'Niños pintando en un caballete',
+        maxHeight: 120,
+      },
+      {
+        kind: 'p',
+        text: 'Desde esta perspectiva, si reflexionamos personalmente qué orientación le damos a los proyectos STEAM, podemos observar claras menciones. En nuestro caso, en nuestra aula podemos observar claras diferencias en función de la especialidad escogida:',
+      },
+      {
+        kind: 'ul',
+        items: [
+          {
+            text: 'Ciencias experimentales: clara prioridad a la letra S, con altas conexiones a la T y E.',
+          },
+          {
+            text: 'Matemáticas: uso prioritario de la letra M, como forma de tratar los proyectos.',
+          },
+          {
+            text: 'Sociales: una gran importancia a la letra A e incluso la incorporación de otra nueva, C de causas sociales.',
+          },
+        ],
+      },
+    ],
+    right: [
+      {
+        kind: 'p',
+        text: 'Estas diferencias que observamos de una mención a otra no son erróneas o menos válidas, sino que son diferentes formas de afrontar un mismo proyecto desde otra perspectiva. Por ello, la multiformación que hay en este máster enriquecerá las experiencias educativas de todos, destacando en el laboratorio STEAM.',
+      },
+      { kind: 'h2', text: 'STEAM y género' },
+      {
+        kind: 'p',
+        text: 'Uno de los elementos que más llamó la atención durante la conferencia y durante el desarrollo del debate en clase fue la perspectiva de género entre niños y niñas y el papel del docente.',
+      },
+      {
+        kind: 'p',
+        text: 'En concreto, se estuvo debatiendo sobre la autodeterminación de niños y niñas en relación con las ciencias y las áreas STEAM. Este aspecto, por desgracia, ocurre mucho más de lo que creemos, puesto que los docentes indirectamente premiamos más a los alumnos que a las alumnas.',
+      },
+      {
+        kind: 'p',
+        text: 'Un aspecto que llamó la atención es el porcentaje de hombres o mujeres que cursan determinados estudios universitarios. En concreto, se observa un mayor porcentaje de hombres en carreras relacionadas con las tecnologías, siendo un dato en el que los docentes influyen indirectamente en las primeras etapas educativas.',
+      },
+      {
+        kind: 'image',
+        src: ASSET('p28_mujer_ciencia.png'),
+        alt: 'Infografía: La mujer en la ciencia (educaweb)',
+        maxHeight: 242,
+        framed: true,
+      },
+    ],
+  },
+
+  // =========================================================================
+  // HOJA 29 (Página 28) — CRUCIGRAMA, SOPA DE LETRAS Y SUDOKU STEAM (INTERACTIVOS)
+  // =========================================================================
+  {
+    sheet: 29,
+    pageNum: 28,
     type: 'activities',
     verticales: [
       '3. Metodología que introduce las ciencias, la tecnología, la ingeniería, el artes y las matemáticas',
@@ -1876,11 +2013,11 @@ export const MAGAZINE_PAGES = [
   },
 
   // =========================================================================
-  // HOJA 28 (Página 27) — TEST «¿QUÉ LETRA STEAM ERES?» (INTERACTIVO)
+  // HOJA 30 (Página 29) — TEST «¿QUÉ LETRA STEAM ERES?» (INTERACTIVO)
   // =========================================================================
   {
-    sheet: 28,
-    pageNum: 27,
+    sheet: 30,
+    pageNum: 29,
     type: 'quiz',
     title: '¿Qué letra STEAM eres?',
     questions: [
@@ -1935,10 +2072,10 @@ export const MAGAZINE_PAGES = [
   },
 
   // =========================================================================
-  // HOJA 29 — CONTRAPORTADA DEL AUTOR + CÓDIGO QR ESCANEABLE
+  // HOJA 31 — CONTRAPORTADA DEL AUTOR + CÓDIGO QR ESCANEABLE
   // =========================================================================
   {
-    sheet: 29,
+    sheet: 31,
     pageNum: null,
     type: 'back-cover',
     src: ASSET('page_29_contraportada.jpg'),

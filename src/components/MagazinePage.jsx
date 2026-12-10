@@ -539,7 +539,7 @@ const PUBLIC_MAGAZINE_URL =
   'https://jimelin03.github.io/revista-fundamentos/#revista/la-gaceta-educativa';
 
 /**
- * Contraportada original del PDF (Hoja 29) con código QR real escaneable
+ * Contraportada original del PDF (Hoja 31) con código QR real escaneable
  * sobre el mensaje "¡SUSCRÍBETE YA! ESCANEA AQUÍ PARA EL FUTURO".
  */
 function UserBackCover({ page }) {
@@ -594,7 +594,7 @@ function UserBackCover({ page }) {
 }
 
 /**
- * Renderiza cualquiera de las 29 páginas nativas escalada con precisión geométrica
+ * Renderiza cualquiera de las 31 páginas nativas escalada con precisión geométrica
  * al tamaño exacto de pantalla o miniatura, manteniendo nitidez vectorial infinita.
  */
 export const MagazinePage = memo(function MagazinePage({

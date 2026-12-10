@@ -32,7 +32,7 @@ export const LIBRARY_CATALOG = [
     author: 'Adrián Jiménez Maíllo',
     course: 'Máster STEAM · UCM',
     year: '2025 / 2026',
-    pagesCount: 29,
+    pagesCount: 31,
     cover: ASSET('page_01_portada.jpg'),
     status: 'published',
     interactive: true,
