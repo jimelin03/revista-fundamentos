@@ -27,21 +27,23 @@ export function ShareModal({
   displayPageLabel,
   darkDesk,
 }) {
-  const [target, setTarget] = useState(defaultTarget);
+  const isLocalOnly = Boolean(magazine?.isLocalPreview);
+  const [target, setTarget] = useState(isLocalOnly ? 'library' : defaultTarget);
   const [qrDataUrl, setQrDataUrl] = useState(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (open) {
-      setTarget(defaultTarget);
+      setTarget(isLocalOnly ? 'library' : defaultTarget);
       setCopied(false);
     }
-  }, [open, defaultTarget]);
+  }, [open, defaultTarget, isLocalOnly]);
 
+  const effectiveTarget = isLocalOnly ? 'library' : target;
   const shareUrl = buildShareUrl({
-    view: target === 'library' ? 'library' : 'reader',
+    view: effectiveTarget === 'library' ? 'library' : 'reader',
     magazineId: magazine?.id || 'la-gaceta-educativa',
-    page: target === 'page' ? currentPage : 1,
+    page: effectiveTarget === 'page' ? currentPage : 1,
   });
 
   useEffect(() => {
@@ -104,9 +106,9 @@ export function ShareModal({
     const a = document.createElement('a');
     a.href = qrDataUrl;
     const suffix =
-      target === 'library'
+      effectiveTarget === 'library'
         ? 'biblioteca-steam'
-        : target === 'page'
+        : effectiveTarget === 'page'
           ? `${magazine?.id || 'revista'}-pag-${displayPageLabel || currentPage}`
           : magazine?.id || 'revista';
     a.download = `QR-${suffix}.png`;
@@ -125,7 +127,7 @@ export function ShareModal({
     ? 'bg-stone-800 text-amber-300 shadow-sm'
     : 'bg-white text-stone-950 shadow-sm';
 
-  const showPageTab = Boolean(magazine && currentPage);
+  const showPageTab = !isLocalOnly && Boolean(magazine && currentPage);
 
   return (
     <div
@@ -176,43 +178,54 @@ export function ShareModal({
         </div>
 
         <div className="p-5 space-y-4">
-          {/* Selector de destino */}
-          <div className={`grid gap-1 p-1 rounded-xl border text-xs font-medium ${pillGroup} ${showPageTab ? 'grid-cols-3' : 'grid-cols-2'}`}>
-            {showPageTab && (
+          {isLocalOnly ? (
+            <div
+              className={`rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed ${
+                darkDesk
+                  ? 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+                  : 'bg-amber-50 border-amber-300/80 text-amber-900'
+              }`}
+            >
+              Este PDF es una <strong>vista previa local</strong> en tu dispositivo. El código QR y el enlace apuntan a la <strong>Biblioteca STEAM pública</strong>.
+            </div>
+          ) : (
+            <div className={`grid gap-1 p-1 rounded-xl border text-xs font-medium ${pillGroup} ${showPageTab ? 'grid-cols-3' : 'grid-cols-2'}`}>
+              {showPageTab && (
+                <button
+                  type="button"
+                  onClick={() => setTarget('page')}
+                  className={`inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg transition-all cursor-pointer ${
+                    target === 'page' ? pillActive : muted
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    {displayPageLabel ? `Pág. ${displayPageLabel}` : `Hoja ${currentPage}`}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setTarget('page')}
+                onClick={() => setTarget('magazine')}
                 className={`inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg transition-all cursor-pointer ${
-                  target === 'page' ? pillActive : muted
+                  target === 'magazine' ? pillActive : muted
                 }`}
               >
-                <FileText className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">
-                  {displayPageLabel ? `Pág. ${displayPageLabel}` : `Hoja ${currentPage}`}
-                </span>
+                <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                <span>Revista</span>
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setTarget('magazine')}
-              className={`inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg transition-all cursor-pointer ${
-                target === 'magazine' ? pillActive : muted
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5 shrink-0" />
-              <span>Revista</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setTarget('library')}
-              className={`inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg transition-all cursor-pointer ${
-                target === 'library' ? pillActive : muted
-              }`}
-            >
-              <Library className="w-3.5 h-3.5 shrink-0" />
-              <span>Biblioteca</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => setTarget('library')}
+                className={`inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg transition-all cursor-pointer ${
+                  target === 'library' ? pillActive : muted
+                }`}
+              >
+                <Library className="w-3.5 h-3.5 shrink-0" />
+                <span>Biblioteca</span>
+              </button>
+            </div>
+          )}
 
           {/* QR en grande listo para proyectar */}
           <div className="flex flex-col items-center justify-center py-2">
@@ -231,9 +244,9 @@ export function ShareModal({
               )}
             </div>
             <p className={`mt-2.5 text-xs text-center ${muted}`}>
-              {target === 'library'
+              {effectiveTarget === 'library'
                 ? 'Abre directamente el lector de portadas de la Biblioteca STEAM'
-                : target === 'page'
+                : effectiveTarget === 'page'
                   ? `Abre «${magazine?.title}» justo en ${displayPageLabel ? `la página ${displayPageLabel}` : `la hoja ${currentPage}`}`
                   : `Abre «${magazine?.title}» desde la portada`}
             </p>

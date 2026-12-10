@@ -18,6 +18,7 @@ import {
   Sparkles,
   Bookmark,
   Share2,
+  HelpCircle,
 } from 'lucide-react';
 
 export function TopBar({
@@ -46,6 +47,7 @@ export function TopBar({
   bookmarksCount,
   onToggleBookmark,
   onOpenShare,
+  onOpenHelp,
   onPrintPdf,
   pdfUrl,
 }) {
@@ -337,6 +339,17 @@ export function TopBar({
           className={`p-2 rounded-lg transition-colors cursor-pointer hidden md:inline-flex ${subtleBtn}`}
         >
           {darkDesk ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+        </button>
+
+        {/* Guía rápida y atajos */}
+        <button
+          type="button"
+          onClick={onOpenHelp}
+          title="Ayuda, trucos y atajos (?)"
+          aria-label="Ayuda, trucos y atajos"
+          className={`p-2 rounded-lg transition-colors cursor-pointer ${subtleBtn}`}
+        >
+          <HelpCircle className="w-4 h-4" />
         </button>
 
         {/* Pantalla completa */}

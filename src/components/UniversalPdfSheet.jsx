@@ -33,6 +33,30 @@ export function loadPdfMagazine(pdfUrl) {
 }
 
 /**
+ * Libera caché en memoria y ObjectURL cuando se retira un PDF de prueba local.
+ */
+export function releasePdfUrl(pdfUrl) {
+  if (!pdfUrl) return;
+  const docPromise = pdfDocCache.get(pdfUrl);
+  if (docPromise) {
+    pdfDocCache.delete(pdfUrl);
+    docPromise.then((doc) => doc?.destroy?.()).catch(() => {});
+  }
+  for (const key of Array.from(pageThumbCache.keys())) {
+    if (key.startsWith(`${pdfUrl}#`)) {
+      pageThumbCache.delete(key);
+    }
+  }
+  if (pdfUrl.startsWith('blob:')) {
+    try {
+      URL.revokeObjectURL(pdfUrl);
+    } catch {
+      // ignorar
+    }
+  }
+}
+
+/**
  * Renderiza cualquier página de una revista PDF en alta resolución sobre canvas.
  */
 export const UniversalPdfSheet = memo(function UniversalPdfSheet({

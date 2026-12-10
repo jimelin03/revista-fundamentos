@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Bookmark } from 'lucide-react';
 import { MagazinePage, LOGICAL_WIDTH, LOGICAL_HEIGHT } from './components/MagazinePage';
-import { UniversalPdfSheet, loadPdfMagazine } from './components/UniversalPdfSheet';
+import {
+  UniversalPdfSheet,
+  loadPdfMagazine,
+  releasePdfUrl,
+} from './components/UniversalPdfSheet';
 import { PageFlipOverlay } from './components/PageFlipOverlay';
 import { SearchPopover } from './components/SearchPopover';
 import { LaserPointerOverlay } from './components/LaserPointerOverlay';
@@ -9,18 +13,24 @@ import { ImageLightbox } from './components/ImageLightbox';
 import { LibraryView } from './components/LibraryView';
 import { LibraryBackdrop } from './components/LibraryBackdrop';
 import { ShareModal } from './components/ShareModal';
+import { HelpModal } from './components/HelpModal';
 import { TopBar } from './components/TopBar';
 import { BottomBar } from './components/BottomBar';
 import { SidebarIndex } from './components/SidebarIndex';
 import { ThumbnailBar } from './components/ThumbnailBar';
 import { MAGAZINE_PAGES } from './data/magazinePages';
-import { getMagazineById } from './data/libraryCatalog';
+import { LIBRARY_CATALOG, getMagazineById } from './data/libraryCatalog';
 import {
   useLibraryProgress,
   parseLocationHash,
   buildHash,
 } from './hooks/useLibraryProgress';
 import { playPaperTurnSound } from './utils/paperSound';
+
+function formatLocalPdfTitle(fileName = '') {
+  const base = fileName.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+  return base || 'Portafolio PDF';
+}
 
 const DEFAULT_ASPECT = LOGICAL_WIDTH / LOGICAL_HEIGHT;
 const MIN_ZOOM = 0.6;
@@ -162,7 +172,35 @@ export default function App() {
   const { progressMap, setLastPage, toggleBookmark, getMagazineProgress } =
     useLibraryProgress();
 
-  // Estado inicial sincronizado con el hash de URL (#libreria, #revista/<id>/p/<n>)
+  const [localPdfs, setLocalPdfs] = useState([]);
+  const [localPdfError, setLocalPdfError] = useState('');
+  const [helpOpen, setHelpOpen] = useState(false);
+
+  const localPdfsRef = useRef([]);
+  useEffect(() => {
+    localPdfsRef.current = localPdfs;
+  }, [localPdfs]);
+
+  useEffect(() => {
+    return () => {
+      localPdfsRef.current.forEach((m) => releasePdfUrl(m.pdfUrl));
+    };
+  }, []);
+
+  const fullCatalog = useMemo(() => {
+    const published = LIBRARY_CATALOG.filter((m) => m.status === 'published');
+    const upcoming = LIBRARY_CATALOG.filter((m) => m.status !== 'published');
+    return [...published, ...localPdfs, ...upcoming];
+  }, [localPdfs]);
+
+  const resolveMagazineById = useCallback(
+    (id) =>
+      fullCatalog.find((m) => m.id === id && m.status === 'published') ||
+      getMagazineById(id),
+    [fullCatalog],
+  );
+
+  // Estado inicial sincronizado con el hash de URL (#revista/<id>/p/<n> o librería en raíz)
   const initialRoute = useMemo(() => parseLocationHash('la-gaceta-educativa'), []);
   const [activeView, setActiveView] = useState(initialRoute.view);
   const [activeMagazineId, setActiveMagazineId] = useState(
@@ -175,8 +213,8 @@ export default function App() {
   });
 
   const activeMagazine = useMemo(
-    () => getMagazineById(activeMagazineId),
-    [activeMagazineId],
+    () => resolveMagazineById(activeMagazineId),
+    [resolveMagazineById, activeMagazineId],
   );
   const isPdfMagazine = activeMagazine.kind === 'pdf';
 
@@ -266,15 +304,17 @@ export default function App() {
       }
       return;
     }
-    const targetHash = buildHash({
-      view: 'reader',
-      magazineId: activeMagazine.id,
-      page: currentPage,
-    });
+    const targetHash = activeMagazine.isLocalPreview
+      ? '#vista-previa'
+      : buildHash({
+          view: 'reader',
+          magazineId: activeMagazine.id,
+          page: currentPage,
+        });
     if (window.location.hash !== targetHash) {
       window.history.replaceState(null, '', targetHash);
     }
-  }, [activeView, activeMagazine.id, currentPage]);
+  }, [activeView, activeMagazine.id, activeMagazine.isLocalPreview, currentPage]);
 
   // Soportar botón Atrás / Adelante del navegador y cambios manuales de hash
   useEffect(() => {
@@ -282,7 +322,7 @@ export default function App() {
       const parsed = parseLocationHash('la-gaceta-educativa');
       setActiveView(parsed.view);
       if (parsed.view === 'reader') {
-        const mag = getMagazineById(parsed.magazineId);
+        const mag = resolveMagazineById(parsed.magazineId);
         setActiveMagazineId(mag.id);
         setCurrentPage(parsed.page || 1);
       }
@@ -293,7 +333,7 @@ export default function App() {
       window.removeEventListener('hashchange', syncFromUrl);
       window.removeEventListener('popstate', syncFromUrl);
     };
-  }, []);
+  }, [resolveMagazineById]);
 
   const handleGoHome = useCallback(() => {
     setLaserActive(false);
@@ -311,8 +351,9 @@ export default function App() {
   }, []);
 
   const handleOpenMagazine = useCallback(
-    (magId, targetPage) => {
-      const mag = getMagazineById(magId);
+    (magOrId, targetPage) => {
+      const mag =
+        typeof magOrId === 'string' ? resolveMagazineById(magOrId) : magOrId;
       const saved = getMagazineProgress(mag.id);
       const nextPage = targetPage || saved?.lastPage || 1;
       setActiveMagazineId(mag.id);
@@ -324,15 +365,80 @@ export default function App() {
       setSearchQuery('');
       setActiveView('reader');
       if (typeof window !== 'undefined') {
-        const nextHash = buildHash({
-          view: 'reader',
-          magazineId: mag.id,
-          page: nextPage,
-        });
+        const nextHash = mag.isLocalPreview
+          ? '#vista-previa'
+          : buildHash({
+              view: 'reader',
+              magazineId: mag.id,
+              page: nextPage,
+            });
         window.history.pushState(null, '', nextHash);
       }
     },
-    [getMagazineProgress],
+    [resolveMagazineById, getMagazineProgress],
+  );
+
+  const handleImportLocalPdf = useCallback(
+    async (file) => {
+      setLocalPdfError('');
+      const isPdf =
+        file &&
+        (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf'));
+      if (!isPdf) {
+        setLocalPdfError('Por favor, selecciona un archivo en formato PDF (.pdf).');
+        return false;
+      }
+
+      const objectUrl = URL.createObjectURL(file);
+      try {
+        const doc = await loadPdfMagazine(objectUrl);
+        if (!doc || !doc.numPages) {
+          throw new Error('PDF sin páginas');
+        }
+        const newMag = {
+          id: `local-${Date.now().toString(36)}`,
+          kind: 'pdf',
+          pdfUrl: objectUrl,
+          title: formatLocalPdfTitle(file.name),
+          subtitle: 'Vista previa temporal en tu navegador',
+          author: 'Archivo PDF local',
+          course: `${file.name}`,
+          year: '2025 / 2026',
+          pagesCount: doc.numPages,
+          cover: null,
+          status: 'published',
+          interactive: false,
+          isLocalPreview: true,
+          description:
+            'Portafolio cargado temporalmente desde tu dispositivo para hojearlo en 3D sin subirlo a internet.',
+        };
+        setLocalPdfs((prev) => [newMag, ...prev]);
+        handleOpenMagazine(newMag, 1);
+        return true;
+      } catch {
+        releasePdfUrl(objectUrl);
+        setLocalPdfError(
+          'No se pudo leer este PDF. Comprueba que no esté dañado o protegido con contraseña.',
+        );
+        return false;
+      }
+    },
+    [handleOpenMagazine],
+  );
+
+  const handleRemoveLocalPdf = useCallback(
+    (magId) => {
+      setLocalPdfs((prev) => {
+        const target = prev.find((m) => m.id === magId);
+        if (target?.pdfUrl) releasePdfUrl(target.pdfUrl);
+        return prev.filter((m) => m.id !== magId);
+      });
+      if (activeMagazineId === magId) {
+        setActiveMagazineId('la-gaceta-educativa');
+        setCurrentPage(1);
+      }
+    },
+    [activeMagazineId],
   );
 
   // Adaptación a pantallas estrechas
@@ -591,9 +697,24 @@ export default function App() {
     toggleBookmark(activeMagazine.id, already || primaryVisiblePage);
   }, [visiblePages, bookmarks, toggleBookmark, activeMagazine.id, primaryVisiblePage]);
 
+  // Atajo global '?' para abrir la guía rápida y atajos
+  useEffect(() => {
+    const onHelpKey = (e) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+      if (e.key === '?' && lightbox.index === null) {
+        e.preventDefault();
+        setHelpOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onHelpKey);
+    return () => window.removeEventListener('keydown', onHelpKey);
+  }, [lightbox.index]);
+
   // Atajos de teclado dentro del lector
   useEffect(() => {
-    if (activeView !== 'reader' || shareModal.open) return;
+    if (activeView !== 'reader' || shareModal.open || helpOpen) return;
     const onKeyDown = (e) => {
       if (
         !isPdfMagazine &&
@@ -663,6 +784,7 @@ export default function App() {
     laserActive,
     activeView,
     shareModal.open,
+    helpOpen,
     isPdfMagazine,
   ]);
 
@@ -751,12 +873,19 @@ export default function App() {
     <>
       {activeView === 'library' ? (
         <LibraryView
+          catalog={fullCatalog}
           activeMagazineId={activeMagazine.id}
           progressMap={progressMap}
           onOpenMagazine={handleOpenMagazine}
+          onImportLocalPdf={handleImportLocalPdf}
+          onRemoveLocalPdf={handleRemoveLocalPdf}
+          localPdfError={localPdfError}
+          onClearLocalPdfError={() => setLocalPdfError('')}
           onOpenShareLibrary={() =>
             setShareModal({ open: true, defaultTarget: 'library' })
           }
+          onOpenHelp={() => setHelpOpen(true)}
+          modalOpen={shareModal.open || helpOpen}
           darkDesk={darkDesk}
           onToggleDeskTheme={() => setDarkDesk((v) => !v)}
         />
@@ -801,6 +930,7 @@ export default function App() {
             onOpenShare={() =>
               setShareModal({ open: true, defaultTarget: 'page' })
             }
+            onOpenHelp={() => setHelpOpen(true)}
             onPrintPdf={handlePrintPdf}
             pdfUrl={activeMagazine.pdfUrl}
           />
@@ -1019,6 +1149,13 @@ export default function App() {
         magazine={activeMagazine}
         currentPage={primaryVisiblePage}
         displayPageLabel={displayPageLabelForShare}
+        darkDesk={darkDesk}
+      />
+
+      {/* Modal de Ayuda rápida y atajos */}
+      <HelpModal
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
         darkDesk={darkDesk}
       />
 

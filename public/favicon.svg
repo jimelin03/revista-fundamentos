@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f3b49" />
+      <stop offset="55%" stop-color="#192e4b" />
+      <stop offset="100%" stop-color="#2c2448" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <rect
+    x="22"
+    y="22"
+    width="468"
+    height="468"
+    rx="94"
+    fill="none"
+    stroke="#fef3c7"
+    stroke-opacity="0.22"
+    stroke-width="6"
+  />
+  <!-- Libro abierto estilizado en papel crema -->
+  <path
+    d="M104 162 C152 146, 212 152, 256 184 C300 152, 360 146, 408 162 L408 368 C360 352, 300 358, 256 388 C212 358, 152 352, 104 368 Z"
+    fill="#f8f3e6"
+    fill-opacity="0.96"
+  />
+  <path d="M256 184 L256 388" stroke="#c8b99c" stroke-width="8" stroke-linecap="round" />
+  <!-- Átomo STEAM sobre el pliego -->
+  <g transform="translate(256 268)">
+    <ellipse cx="0" cy="0" rx="88" ry="34" fill="none" stroke="#0f4c5c" stroke-width="11" />
+    <ellipse
+      cx="0"
+      cy="0"
+      rx="88"
+      ry="34"
+      transform="rotate(60)"
+      fill="none"
+      stroke="#2563eb"
+      stroke-width="11"
+    />
+    <ellipse
+      cx="0"
+      cy="0"
+      rx="88"
+      ry="34"
+      transform="rotate(120)"
+      fill="none"
+      stroke="#d97706"
+      stroke-width="11"
+    />
+    <circle cx="0" cy="0" r="20" fill="url(#goldGrad)" stroke="#0f3b49" stroke-width="4" />
+  </g>
+</svg>

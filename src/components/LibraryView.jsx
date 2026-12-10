@@ -4,6 +4,8 @@ import {
   Bookmark,
   ChevronLeft,
   ChevronRight,
+  FileUp,
+  HelpCircle,
   Library,
   Moon,
   PlusCircle,
@@ -11,9 +13,9 @@ import {
   Share2,
   Sparkles,
   Sun,
+  Trash2,
   X,
 } from 'lucide-react';
-import { LIBRARY_CATALOG } from '../data/libraryCatalog';
 import { MAGAZINE_PAGES } from '../data/magazinePages';
 import { playPaperTurnSound } from '../utils/paperSound';
 import { LibraryBackdrop } from './LibraryBackdrop';
@@ -34,21 +36,30 @@ function formatProgressPage(mag, sheet) {
  * las revistas del repositorio y abrir la pestaña animada "Leer / No leer".
  */
 export function LibraryView({
+  catalog,
   activeMagazineId,
   progressMap = {},
   onOpenMagazine,
+  onImportLocalPdf,
+  onRemoveLocalPdf,
+  localPdfError,
+  onClearLocalPdfError,
   onOpenShareLibrary,
+  onOpenHelp,
+  modalOpen = false,
   darkDesk,
   onToggleDeskTheme,
 }) {
   const initialIdx = Math.max(
     0,
-    LIBRARY_CATALOG.findIndex((m) => m.id === activeMagazineId),
+    catalog.findIndex((m) => m.id === activeMagazineId),
   );
 
   const [activeIndex, setActiveIndex] = useState(initialIdx);
   const [selectedMag, setSelectedMag] = useState(null); // Revista abierta en la pestaña Leer / No leer
   const [isOpeningReader, setIsOpeningReader] = useState(false);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [isLoadingFile, setIsLoadingFile] = useState(false);
 
   // Estado de arrastre horizontal táctil / ratón
   const [dragOffset, setDragOffset] = useState(0);
@@ -57,24 +68,56 @@ export function LibraryView({
     startX: 0,
     moved: false,
   });
+  const dragDepthRef = useRef(0);
+  const fileInputRef = useRef(null);
   const wheelLockRef = useRef(0);
 
-  const total = LIBRARY_CATALOG.length;
-  const currentMag = LIBRARY_CATALOG[activeIndex];
+  const total = catalog.length;
+  const safeIndex = Math.min(activeIndex, Math.max(0, total - 1));
+  const currentMag = catalog[safeIndex];
+
+  useEffect(() => {
+    if (activeIndex > total - 1) {
+      setActiveIndex(Math.max(0, total - 1));
+    }
+  }, [activeIndex, total]);
+
+  const handlePickedPdfFile = useCallback(
+    async (file) => {
+      if (!file || !onImportLocalPdf) return;
+      setIsLoadingFile(true);
+      try {
+        const added = await onImportLocalPdf(file);
+        if (added) {
+          setSelectedMag(null);
+        }
+      } finally {
+        setIsLoadingFile(false);
+      }
+    },
+    [onImportLocalPdf],
+  );
+
+  const triggerFilePicker = useCallback(() => {
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+      fileInputRef.current.click();
+    }
+  }, []);
 
   const goToIndex = useCallback(
     (nextIdx) => {
       const clamped = Math.max(0, Math.min(total - 1, nextIdx));
-      if (clamped !== activeIndex) {
+      if (clamped !== safeIndex) {
         setActiveIndex(clamped);
-        playPaperTurnSound(clamped > activeIndex ? 'next' : 'prev');
+        playPaperTurnSound(clamped > safeIndex ? 'next' : 'prev');
       }
     },
-    [activeIndex, total],
+    [safeIndex, total],
   );
 
-  const goNext = useCallback(() => goToIndex(activeIndex + 1), [activeIndex, goToIndex]);
-  const goPrev = useCallback(() => goToIndex(activeIndex - 1), [activeIndex, goToIndex]);
+  const goNext = useCallback(() => goToIndex(safeIndex + 1), [safeIndex, goToIndex]);
+  const goPrev = useCallback(() => goToIndex(safeIndex - 1), [safeIndex, goToIndex]);
 
   const handleConfirmRead = useCallback(
     (mag, startFromCover = false) => {
@@ -95,6 +138,7 @@ export function LibraryView({
   // Navegación con teclado (← / → para deslizar, Enter para abrir pestaña, Esc para cerrar)
   useEffect(() => {
     const onKeyDown = (e) => {
+      if (modalOpen) return;
       if (selectedMag) {
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -120,7 +164,7 @@ export function LibraryView({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedMag, currentMag, goNext, goPrev, handleConfirmRead]);
+  }, [modalOpen, selectedMag, currentMag, goNext, goPrev, handleConfirmRead]);
 
   // Arrastre horizontal fluido (ratón o dedo) para deslizar portadas
   const handlePointerDown = (e) => {
@@ -173,10 +217,45 @@ export function LibraryView({
 
   const handleCoverClick = (mag, idx) => {
     if (dragRef.current.moved) return;
-    if (idx !== activeIndex) {
+    if (idx !== safeIndex) {
       goToIndex(idx);
     } else {
       setSelectedMag(mag);
+    }
+  };
+
+  // Arrastrar y soltar un archivo PDF desde el ordenador
+  const handleStageDragEnter = (e) => {
+    if (e.dataTransfer?.types?.includes('Files')) {
+      e.preventDefault();
+      dragDepthRef.current += 1;
+      setIsDraggingFile(true);
+    }
+  };
+
+  const handleStageDragOver = (e) => {
+    if (e.dataTransfer?.types?.includes('Files')) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    }
+  };
+
+  const handleStageDragLeave = (e) => {
+    if (e.dataTransfer?.types?.includes('Files')) {
+      e.preventDefault();
+      dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+      if (dragDepthRef.current === 0) {
+        setIsDraggingFile(false);
+      }
+    }
+  };
+
+  const handleStageDrop = (e) => {
+    if (e.dataTransfer?.files?.length) {
+      e.preventDefault();
+      dragDepthRef.current = 0;
+      setIsDraggingFile(false);
+      handlePickedPdfFile(e.dataTransfer.files[0]);
     }
   };
 
@@ -200,15 +279,45 @@ export function LibraryView({
 
   return (
     <div
+      onDragEnter={handleStageDragEnter}
+      onDragOver={handleStageDragOver}
+      onDragLeave={handleStageDragLeave}
+      onDrop={handleStageDrop}
       className={`relative h-screen w-screen flex flex-col overflow-hidden transition-colors duration-300 select-none ${
         darkDesk ? 'desk-dark text-stone-100' : 'desk-warm text-[#faf4e8]'
       }`}
     >
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) handlePickedPdfFile(f);
+        }}
+      />
+
       <LibraryBackdrop darkDesk={darkDesk} mode="library" />
+
+      {/* Zona visual al arrastrar un PDF desde el ordenador */}
+      {isDraggingFile && (
+        <div className="fixed inset-4 z-50 rounded-3xl border-2 border-dashed border-amber-300/90 bg-stone-950/72 backdrop-blur-md flex flex-col items-center justify-center gap-3 text-center p-6 pointer-events-none anim-cover-backdrop">
+          <div className="w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-300/40 flex items-center justify-center text-amber-200">
+            <FileUp className="w-8 h-8" />
+          </div>
+          <p className="font-editorial text-2xl font-semibold text-amber-50">
+            Suelta tu PDF aquí
+          </p>
+          <p className="text-xs sm:text-sm text-amber-100/80 max-w-sm">
+            Se abrirá al instante en el visor 3D (vista previa local en tu navegador)
+          </p>
+        </div>
+      )}
 
       {/* Cabecera minimalista de la librería */}
       <header
-        className={`relative z-30 flex items-center justify-between gap-3 px-4 sm:px-6 h-14 border-b backdrop-blur-md shrink-0 ${headerBg}`}
+        className={`relative z-30 flex items-center justify-between gap-2 sm:gap-3 px-4 sm:px-6 h-14 border-b backdrop-blur-md shrink-0 ${headerBg}`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-amber-300/20 text-amber-200 ring-1 ring-amber-200/30">
@@ -224,10 +333,22 @@ export function LibraryView({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border bg-black/25 border-amber-100/20 text-amber-100/90">
-            {activeIndex + 1} / {total} proyectos
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border bg-black/25 border-amber-100/20 text-amber-100/90">
+            {safeIndex + 1} / {total} proyectos
           </span>
+
+          <button
+            type="button"
+            onClick={triggerFilePicker}
+            disabled={isLoadingFile}
+            title="Probar un archivo PDF desde tu dispositivo"
+            aria-label="Probar PDF local"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-300/18 hover:bg-amber-300/28 text-amber-100 border border-amber-200/25 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <FileUp className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">{isLoadingFile ? 'Cargando…' : 'Probar PDF'}</span>
+          </button>
 
           <button
             type="button"
@@ -249,8 +370,35 @@ export function LibraryView({
           >
             {darkDesk ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
+
+          <button
+            type="button"
+            onClick={onOpenHelp}
+            title="Ayuda, trucos y atajos (?)"
+            aria-label="Ayuda, trucos y atajos"
+            className={`p-2 rounded-lg transition-colors cursor-pointer ${subtleBtn}`}
+          >
+            <HelpCircle className="w-4 h-4" />
+          </button>
         </div>
       </header>
+
+      {/* Aviso temporal si un archivo seleccionado no es PDF válido */}
+      {localPdfError && (
+        <div className="relative z-40 mx-auto mt-3 px-4">
+          <div className="flex items-center gap-3 px-4 py-2 rounded-xl bg-red-950/90 border border-red-400/40 text-red-100 text-xs shadow-xl backdrop-blur-md">
+            <span>{localPdfError}</span>
+            <button
+              type="button"
+              onClick={onClearLocalPdfError}
+              className="p-1 rounded hover:bg-white/10 cursor-pointer"
+              aria-label="Cerrar aviso"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Escenario principal 3D: Lector de portadas deslizable */}
       <main
@@ -275,7 +423,7 @@ export function LibraryView({
         <button
           type="button"
           onClick={goPrev}
-          disabled={activeIndex === 0}
+          disabled={safeIndex === 0}
           aria-label="Proyecto anterior"
           title="Proyecto anterior (←)"
           className={`absolute left-3 sm:left-7 top-[46%] -translate-y-1/2 z-30 w-11 h-11 rounded-full border backdrop-blur-md flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed ${navBtnStyle}`}
@@ -286,7 +434,7 @@ export function LibraryView({
         <button
           type="button"
           onClick={goNext}
-          disabled={activeIndex === total - 1}
+          disabled={safeIndex === total - 1}
           aria-label="Proyecto siguiente"
           title="Proyecto siguiente (→)"
           className={`absolute right-3 sm:right-7 top-[46%] -translate-y-1/2 z-30 w-11 h-11 rounded-full border backdrop-blur-md flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed ${navBtnStyle}`}
@@ -299,8 +447,8 @@ export function LibraryView({
           className="relative flex-1 w-full max-w-6xl flex items-center justify-center cursor-grab active:cursor-grabbing"
           style={{ perspective: '1600px' }}
         >
-          {LIBRARY_CATALOG.map((mag, idx) => {
-            const diff = idx - activeIndex;
+          {catalog.map((mag, idx) => {
+            const diff = idx - safeIndex;
             const absDiff = Math.abs(diff);
             if (absDiff > 3) return null;
 
@@ -427,7 +575,11 @@ export function LibraryView({
 
                       {/* Etiqueta superior de disponibilidad */}
                       <div className="absolute top-3 right-3 z-10">
-                        {isPublished ? (
+                        {mag.isLocalPreview ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-600/92 text-white text-[10.5px] font-semibold shadow-md backdrop-blur-sm">
+                            Vista previa
+                          </span>
+                        ) : isPublished ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-600/92 text-white text-[10.5px] font-semibold shadow-md backdrop-blur-sm">
                             Disponible
                           </span>
@@ -483,8 +635,8 @@ export function LibraryView({
 
           {/* Puntos clicables para saltar rápidamente entre portadas */}
           <div className="flex items-center gap-2 pt-0.5" role="tablist" aria-label="Proyectos disponibles">
-            {LIBRARY_CATALOG.map((mag, idx) => {
-              const active = idx === activeIndex;
+            {catalog.map((mag, idx) => {
+              const active = idx === safeIndex;
               return (
                 <button
                   key={mag.id}
@@ -570,6 +722,14 @@ export function LibraryView({
                         draggable={false}
                         className="w-full h-full object-cover block"
                       />
+                    ) : selectedMag.status === 'published' &&
+                      selectedMag.kind === 'pdf' &&
+                      selectedMag.pdfUrl ? (
+                      <AutoPdfThumb
+                        pdfUrl={selectedMag.pdfUrl}
+                        pageNumber={1}
+                        alt={selectedMag.title}
+                      />
                     ) : (
                       <div
                         className={`w-full h-full bg-gradient-to-br ${selectedMag.accent} p-5 flex flex-col justify-center items-center text-center text-white`}
@@ -589,19 +749,25 @@ export function LibraryView({
                 <div className="space-y-2">
                   <span
                     className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                      selectedMag.status === 'published'
+                      selectedMag.isLocalPreview
                         ? darkDesk
-                          ? 'bg-emerald-500/20 text-emerald-300'
-                          : 'bg-emerald-700/12 text-emerald-800'
-                        : darkDesk
-                          ? 'bg-stone-800 text-stone-300'
-                          : 'bg-stone-200 text-stone-600'
+                          ? 'bg-indigo-500/20 text-indigo-300'
+                          : 'bg-indigo-700/12 text-indigo-800'
+                        : selectedMag.status === 'published'
+                          ? darkDesk
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : 'bg-emerald-700/12 text-emerald-800'
+                          : darkDesk
+                            ? 'bg-stone-800 text-stone-300'
+                            : 'bg-stone-200 text-stone-600'
                     }`}
                   >
                     <Sparkles className="w-3 h-3" />
-                    {selectedMag.status === 'published'
-                      ? `${selectedMag.pagesCount} páginas · Edición interactiva`
-                      : 'Espacio disponible próximamente'}
+                    {selectedMag.isLocalPreview
+                      ? `${selectedMag.pagesCount} páginas · Vista previa local`
+                      : selectedMag.status === 'published'
+                        ? `${selectedMag.pagesCount} páginas · Edición interactiva`
+                        : 'Espacio disponible próximamente'}
                   </span>
 
                   <h3 className="font-editorial text-2xl sm:text-[26px] font-semibold leading-tight">
@@ -631,52 +797,97 @@ export function LibraryView({
                           : '¿Quieres abrir esta revista?'}
                       </p>
 
-                      <div
-                        className={`grid grid-cols-2 gap-2.5 p-1.5 rounded-2xl border ${
-                          darkDesk
-                            ? 'bg-stone-950/75 border-stone-800'
-                            : 'bg-stone-200/65 border-stone-300/80'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          disabled={selectedMag.status !== 'published' || isOpeningReader}
-                          onClick={() => handleConfirmRead(selectedMag, false)}
-                          className={`inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                      {selectedMag.status === 'published' ? (
+                        <div
+                          className={`grid grid-cols-2 gap-2.5 p-1.5 rounded-2xl border ${
                             darkDesk
-                              ? 'bg-amber-500 text-stone-950 hover:bg-amber-400 shadow-lg hover:scale-[1.02] active:scale-[0.98]'
-                              : 'bg-stone-900 text-amber-50 hover:bg-stone-800 shadow-md hover:scale-[1.02] active:scale-[0.98]'
+                              ? 'bg-stone-950/75 border-stone-800'
+                              : 'bg-stone-200/65 border-stone-300/80'
                           }`}
                         >
-                          <BookOpen className="w-4 h-4" />
-                          <span>{selResume ? 'Seguir leyendo' : 'Leer'}</span>
-                        </button>
+                          <button
+                            type="button"
+                            disabled={isOpeningReader}
+                            onClick={() => handleConfirmRead(selectedMag, false)}
+                            className={`inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                              darkDesk
+                                ? 'bg-amber-500 text-stone-950 hover:bg-amber-400 shadow-lg hover:scale-[1.02] active:scale-[0.98]'
+                                : 'bg-stone-900 text-amber-50 hover:bg-stone-800 shadow-md hover:scale-[1.02] active:scale-[0.98]'
+                            }`}
+                          >
+                            <BookOpen className="w-4 h-4" />
+                            <span>{selResume ? 'Seguir leyendo' : 'Leer'}</span>
+                          </button>
 
-                        <button
-                          type="button"
-                          disabled={isOpeningReader}
-                          onClick={() => setSelectedMag(null)}
-                          className={`inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer ${
-                            darkDesk
-                              ? 'bg-stone-800 text-stone-200 hover:bg-stone-700 active:scale-[0.98]'
-                              : 'bg-white text-stone-700 hover:bg-stone-100 shadow-sm active:scale-[0.98]'
-                          }`}
-                        >
-                          <X className="w-4 h-4" />
-                          <span>No leer</span>
-                        </button>
-                      </div>
-
-                      {selResume && (
-                        <button
-                          type="button"
-                          onClick={() => handleConfirmRead(selectedMag, true)}
-                          className={`inline-flex items-center justify-center sm:justify-start gap-1.5 text-xs font-medium transition-colors cursor-pointer ${modalMuted} hover:text-amber-700`}
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                          <span>Empezar desde la portada</span>
-                        </button>
+                          <button
+                            type="button"
+                            disabled={isOpeningReader}
+                            onClick={() => setSelectedMag(null)}
+                            className={`inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer ${
+                              darkDesk
+                                ? 'bg-stone-800 text-stone-200 hover:bg-stone-700 active:scale-[0.98]'
+                                : 'bg-white text-stone-700 hover:bg-stone-100 shadow-sm active:scale-[0.98]'
+                            }`}
+                          >
+                            <X className="w-4 h-4" />
+                            <span>No leer</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col sm:flex-row gap-2.5">
+                          <button
+                            type="button"
+                            onClick={triggerFilePicker}
+                            className={`flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer ${
+                              darkDesk
+                                ? 'bg-amber-500 text-stone-950 hover:bg-amber-400 shadow-lg'
+                                : 'bg-stone-900 text-amber-50 hover:bg-stone-800 shadow-md'
+                            }`}
+                          >
+                            <FileUp className="w-4 h-4" />
+                            <span>Probar un PDF aquí</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedMag(null)}
+                            className={`inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer border ${
+                              darkDesk
+                                ? 'bg-stone-800 border-stone-700 text-stone-200 hover:bg-stone-700'
+                                : 'bg-white border-stone-300 text-stone-700 hover:bg-stone-100'
+                            }`}
+                          >
+                            <X className="w-4 h-4" />
+                            <span>Cerrar</span>
+                          </button>
+                        </div>
                       )}
+
+                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4">
+                        {selResume && (
+                          <button
+                            type="button"
+                            onClick={() => handleConfirmRead(selectedMag, true)}
+                            className={`inline-flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer ${modalMuted} hover:text-amber-700`}
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Empezar desde la portada</span>
+                          </button>
+                        )}
+                        {selectedMag.isLocalPreview && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const idToDrop = selectedMag.id;
+                              setSelectedMag(null);
+                              onRemoveLocalPdf?.(idToDrop);
+                            }}
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-red-500 hover:text-red-400 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>Quitar de la estantería</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   );
                 })()}
